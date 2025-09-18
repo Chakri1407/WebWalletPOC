@@ -169,9 +169,7 @@ export default function Wallet() {
   return (
     <div className="max-w-md mx-auto card p-8 m-4">
       <div className="flex items-center gap-3 mb-8 justify-center">
-        <div className="floating">
-          <LucideWallet className="w-8 h-8 text-purple-600" />
-        </div>
+        <LucideWallet className="w-8 h-8 text-purple-600" />
         <h1 className="text-3xl font-bold gradient-text">Web Wallet</h1>
       </div>
 
