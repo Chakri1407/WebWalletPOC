@@ -25,9 +25,12 @@ interface WalletState {
 interface Transaction {
   hash: string;
   to: string;
+  from: string;
   value: string;
   timestamp: number;
   status: 'pending' | 'confirmed' | 'failed';
+  type: 'sent' | 'received';
+  blockNumber?: number;
 }
 
 export default function Wallet() {
@@ -45,6 +48,7 @@ export default function Wallet() {
   const [isLoading, setIsLoading] = useState(false);
   const [transactions, setTransactions] = useState<Transaction[]>([]);
   const [showHistory, setShowHistory] = useState(false);
+  const [isLoadingHistory, setIsLoadingHistory] = useState(false);
 
   // Initialize provider on component mount
   useEffect(() => {
@@ -156,9 +160,11 @@ export default function Wallet() {
       const newTransaction: Transaction = {
         hash: tx.hash,
         to: sendToAddress,
+        from: wallet.address!,
         value: sendAmount,
         timestamp: Date.now(),
-        status: 'pending'
+        status: 'pending',
+        type: 'sent'
       };
       setTransactions(prev => [newTransaction, ...prev]);
 
@@ -193,6 +199,98 @@ export default function Wallet() {
       alert('Address copied to clipboard!');
     }
   };
+
+  // Fetch transaction history from blockchain
+  const fetchTransactionHistory = async () => {
+    if (!wallet.address || !provider) return;
+
+    try {
+      setIsLoadingHistory(true);
+      
+      // Get recent transactions by scanning recent blocks
+      const latestBlock = await provider.getBlockNumber();
+      const blocksToScan = 100; // Scan last 100 blocks for demo
+      const startBlock = Math.max(0, latestBlock - blocksToScan);
+      
+      const onChainTransactions: Transaction[] = [];
+      
+      // Scan blocks to find transactions
+      for (let blockNum = latestBlock; blockNum >= startBlock; blockNum -= 1) {
+        try {
+          const block = await provider.getBlock(blockNum, true);
+          if (block && block.transactions) {
+            for (const txHash of block.transactions) {
+              try {
+                // Get full transaction details
+                const tx = await provider.getTransaction(txHash as string);
+                if (tx && tx.to && tx.from) {
+                  const isReceived = tx.to.toLowerCase() === wallet.address.toLowerCase();
+                  const isSent = tx.from.toLowerCase() === wallet.address.toLowerCase();
+                  
+                  if (isReceived || isSent) {
+                    // Check if we already have this transaction
+                    const exists = transactions.some(existingTx => existingTx.hash === tx.hash);
+                    if (!exists) {
+                      onChainTransactions.push({
+                        hash: tx.hash,
+                        to: tx.to,
+                        from: tx.from,
+                        value: ethers.formatEther(tx.value),
+                        timestamp: block.timestamp * 1000,
+                        status: 'confirmed',
+                        type: isReceived ? 'received' : 'sent',
+                        blockNumber: blockNum
+                      });
+                    }
+                  }
+                }
+              } catch (txError) {
+                // Skip failed transaction lookups
+                continue;
+              }
+            }
+          }
+        } catch (blockError) {
+          // Skip failed blocks
+          continue;
+        }
+      }
+      
+      // Combine with existing transactions and sort by timestamp
+      const allTransactions = [...transactions, ...onChainTransactions]
+        .sort((a, b) => b.timestamp - a.timestamp)
+        .slice(0, 20); // Keep only latest 20 transactions
+      
+      setTransactions(allTransactions);
+      
+      // Store in localStorage for persistence
+      localStorage.setItem(`wallet_history_${wallet.address}`, JSON.stringify(allTransactions));
+      
+    } catch (error) {
+      console.error('Error fetching transaction history:', error);
+    } finally {
+      setIsLoadingHistory(false);
+    }
+  };
+
+  // Load transaction history when wallet connects
+  useEffect(() => {
+    if (wallet.address && wallet.isConnected) {
+      // Load from localStorage first
+      const stored = localStorage.getItem(`wallet_history_${wallet.address}`);
+      if (stored) {
+        try {
+          const storedTransactions = JSON.parse(stored);
+          setTransactions(storedTransactions);
+        } catch (error) {
+          console.error('Error loading stored history:', error);
+        }
+      }
+      
+      // Then fetch fresh data
+      fetchTransactionHistory();
+    }
+  }, [wallet.address, wallet.isConnected]);
 
   return (
     <div className="max-w-md mx-auto card p-4 m-4">
@@ -326,45 +424,68 @@ export default function Wallet() {
               <h3 className="text-lg font-bold text-gray-800">
                 Transaction History
               </h3>
-              <button
-                onClick={() => setShowHistory(!showHistory)}
-                className="text-purple-600 text-sm underline"
-              >
-                {showHistory ? 'Hide' : 'Show'}
-              </button>
+              <div className="flex gap-2">
+                <button
+                  onClick={fetchTransactionHistory}
+                  disabled={isLoadingHistory}
+                  className="text-purple-600 text-xs underline"
+                >
+                  {isLoadingHistory ? 'Loading...' : 'Refresh'}
+                </button>
+                <button
+                  onClick={() => setShowHistory(!showHistory)}
+                  className="text-purple-600 text-sm underline"
+                >
+                  {showHistory ? 'Hide' : 'Show'}
+                </button>
+              </div>
             </div>
             
             {showHistory && (
               <div className="space-y-2">
                 {transactions.length === 0 ? (
                   <p className="text-xs text-gray-500 text-center py-4">
-                    No transactions yet
+                    {isLoadingHistory ? 'Loading transactions...' : 'No transactions yet'}
                   </p>
                 ) : (
-                  transactions.slice(0, 5).map((tx) => (
+                  transactions.slice(0, 10).map((tx) => (
                     <div key={tx.hash} className="glass p-3 rounded-lg">
                       <div className="flex items-center justify-between mb-1">
                         <span className="text-xs font-bold text-white">
                           {tx.status === 'confirmed' ? '✅' : tx.status === 'pending' ? '⏳' : '❌'}
-                          Send to {tx.to.slice(0, 8)}...{tx.to.slice(-6)}
+                          {tx.type === 'received' ? '📨 Received from' : '📤 Sent to'} {' '}
+                          {tx.type === 'received' 
+                            ? `${tx.from.slice(0, 8)}...${tx.from.slice(-6)}`
+                            : `${tx.to.slice(0, 8)}...${tx.to.slice(-6)}`
+                          }
                         </span>
                         <span className="text-xs text-white/80">
-                          {tx.value} ETH
+                          {tx.type === 'received' ? '+' : '-'}{tx.value} ETH
                         </span>
                       </div>
                       <div className="flex items-center justify-between">
                         <span className="text-xs text-white/60">
-                          {new Date(tx.timestamp).toLocaleDateString()}
+                          {new Date(tx.timestamp).toLocaleDateString()} {new Date(tx.timestamp).toLocaleTimeString()}
                         </span>
-                        <button
-                          onClick={() => {
-                            navigator.clipboard.writeText(tx.hash);
-                            alert('Transaction hash copied!');
-                          }}
-                          className="text-xs text-purple-300 underline"
-                        >
-                          Copy Hash
-                        </button>
+                        <div className="flex gap-2">
+                          <button
+                            onClick={() => {
+                              navigator.clipboard.writeText(tx.hash);
+                              alert('Transaction hash copied!');
+                            }}
+                            className="text-xs text-purple-300 underline"
+                          >
+                            Copy Hash
+                          </button>
+                          <a
+                            href={`${HOLESKY_CONFIG.blockExplorerUrls[0]}/tx/${tx.hash}`}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="text-xs text-blue-300 underline"
+                          >
+                            View
+                          </a>
+                        </div>
                       </div>
                     </div>
                   ))
