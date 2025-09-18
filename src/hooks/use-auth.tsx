@@ -42,12 +42,19 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     queryKey: ["/api/user"],
     queryFn: async () => {
       try {
+        // Check if we have a token first
+        const token = localStorage.getItem('auth_token');
+        if (!token) {
+          return null;
+        }
         return await ApiService.getCurrentUser();
       } catch {
         return null;
       }
     },
-    retry: false, // Don't retry auth failures - they're intentional
+    retry: false,
+    staleTime: 0, // Always check fresh
+    gcTime: 0, // Don't cache
   });
 
   const loginMutation = useMutation({
