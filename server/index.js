@@ -1,5 +1,8 @@
 #!/usr/bin/env node
 
+// Load environment variables from .env file
+require('dotenv').config();
+
 // Main server entry point
 const app = require('./api');
 const db = require('./database');
