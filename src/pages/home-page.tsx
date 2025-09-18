@@ -1,5 +1,5 @@
 import { useAuth } from '@/hooks/use-auth';
-import Wallet from '@/components/Wallet';
+import EnhancedWallet from '@/components/EnhancedWallet';
 import { LogOut } from 'lucide-react';
 
 export default function HomePage() {
@@ -30,7 +30,7 @@ export default function HomePage() {
 
       <main className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
         <div className="flex justify-center">
-          <Wallet />
+          <EnhancedWallet />
         </div>
       </main>
     </div>
