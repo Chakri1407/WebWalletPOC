@@ -16,6 +16,10 @@ publicDir = "dist"
 run = ["bash", "-c", "cd client && npx vite preview --host 0.0.0.0 --port $PORT --strictPort"]
 
 [[ports]]
+localPort = 4173
+externalPort = 3001
+
+[[ports]]
 localPort = 5000
 externalPort = 3000
 
