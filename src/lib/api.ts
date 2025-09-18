@@ -25,12 +25,12 @@ interface TransactionRecord {
   user_id: number;
   wallet_address: string;
   hash: string;
-  to_address: string;
-  from_address: string;
+  to: string;
+  from: string;
   value: string;
   timestamp: number;
   status: 'pending' | 'confirmed' | 'failed';
-  tx_type: 'sent' | 'received';
+  type: 'sent' | 'received';
   block_number?: number;
   created_at: string;
 }
