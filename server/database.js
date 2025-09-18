@@ -9,7 +9,7 @@ let client;
 async function connectToMongoDB() {
   if (db) return db;
   
-  const mongoUrl = process.env.MONGODB_URI || 'mongodb://localhost:27017/webwallet';
+  const mongoUrl = process.env.MONGODB_URI || 'mongodb://localhost:3002/webwallet';
   console.log('Connecting to MongoDB...');
   
   client = new MongoClient(mongoUrl);
