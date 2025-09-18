@@ -19,6 +19,10 @@ run = ["npx", "vite", "preview", "--host", "0.0.0.0", "--port", "$PORT", "--stri
 localPort = 5000
 externalPort = 3000
 
+[[ports]]
+localPort = 35671
+externalPort = 80
+
 [agent]
 expertMode = true
 integrations = ["javascript_auth:1.0.0"]
