@@ -33,18 +33,20 @@ export default function AuthPage() {
   };
 
   return (
-    <div className="min-h-screen bg-gradient-to-br from-blue-50 to-indigo-100 flex items-center justify-center p-4">
-      <div className="bg-white rounded-2xl shadow-xl overflow-hidden max-w-4xl w-full">
+    <div className="min-h-screen flex items-center justify-center p-4">
+      <div className="card overflow-hidden max-w-4xl w-full floating">
         <div className="flex flex-col md:flex-row">
           {/* Left side - Form */}
           <div className="w-full md:w-1/2 p-8">
             <div className="mb-8">
-              <div className="flex items-center gap-3 mb-2">
-                <LucideWallet className="w-8 h-8 text-blue-600" />
-                <h1 className="text-2xl font-bold text-gray-800">Web Wallet</h1>
+              <div className="flex items-center gap-3 mb-4">
+                <div className="floating">
+                  <LucideWallet className="w-10 h-10 text-purple-600" />
+                </div>
+                <h1 className="text-4xl font-bold gradient-text">Web Wallet</h1>
               </div>
-              <p className="text-gray-600">
-                {isLogin ? 'Welcome back! Please sign in to your account.' : 'Create your account to get started with Web3.'}
+              <p className="text-gray-600 text-lg">
+                {isLogin ? '✨ Welcome back! Please sign in to your account.' : '🚀 Create your account to get started with Web3.'}
               </p>
             </div>
 
@@ -55,13 +57,13 @@ export default function AuthPage() {
                     Username
                   </label>
                   <div className="relative">
-                    <User className="absolute left-3 top-1/2 transform -translate-y-1/2 text-gray-400 w-4 h-4" />
+                    <User className="absolute left-3 top-1/2 transform -translate-y-1/2 text-gray-400 w-5 h-5" />
                     <input
                       type="text"
                       value={username}
                       onChange={(e) => setUsername(e.target.value)}
-                      className="w-full pl-10 pr-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent"
-                      placeholder="Enter your username"
+                      className="form-input pl-12"
+                      placeholder="👤 Enter your username"
                       required={!isLogin}
                     />
                   </div>
@@ -73,13 +75,13 @@ export default function AuthPage() {
                   Email Address
                 </label>
                 <div className="relative">
-                  <Mail className="absolute left-3 top-1/2 transform -translate-y-1/2 text-gray-400 w-4 h-4" />
+                  <Mail className="absolute left-3 top-1/2 transform -translate-y-1/2 text-gray-400 w-5 h-5" />
                   <input
                     type="email"
                     value={email}
                     onChange={(e) => setEmail(e.target.value)}
-                    className="w-full pl-10 pr-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent"
-                    placeholder="Enter your email"
+                    className="form-input pl-12"
+                    placeholder="📧 Enter your email"
                     required
                   />
                 </div>
@@ -90,13 +92,13 @@ export default function AuthPage() {
                   Password
                 </label>
                 <div className="relative">
-                  <Lock className="absolute left-3 top-1/2 transform -translate-y-1/2 text-gray-400 w-4 h-4" />
+                  <Lock className="absolute left-3 top-1/2 transform -translate-y-1/2 text-gray-400 w-5 h-5" />
                   <input
                     type="password"
                     value={password}
                     onChange={(e) => setPassword(e.target.value)}
-                    className="w-full pl-10 pr-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent"
-                    placeholder="Enter your password"
+                    className="form-input pl-12"
+                    placeholder="🔒 Enter your password"
                     required
                   />
                 </div>
@@ -105,13 +107,13 @@ export default function AuthPage() {
               <button
                 type="submit"
                 disabled={loginMutation.isPending || registerMutation.isPending}
-                className="w-full bg-blue-600 text-white py-2 px-4 rounded-lg hover:bg-blue-700 focus:ring-4 focus:ring-blue-200 transition-colors disabled:opacity-50"
+                className="w-full btn-primary text-xl py-4 disabled:opacity-50"
               >
                 {loginMutation.isPending || registerMutation.isPending
-                  ? 'Processing...'
+                  ? '⏳ Processing...'
                   : isLogin
-                  ? 'Sign In'
-                  : 'Create Account'
+                  ? '🔐 Sign In'
+                  : '✨ Create Account'
                 }
               </button>
             </form>
@@ -130,35 +132,41 @@ export default function AuthPage() {
           </div>
 
           {/* Right side - Hero */}
-          <div className="w-full md:w-1/2 bg-gradient-to-br from-blue-600 to-indigo-700 p-8 text-white flex flex-col justify-center">
-            <div className="mb-8">
-              <LucideWallet className="w-16 h-16 mb-4 opacity-90" />
-              <h2 className="text-3xl font-bold mb-4">Your Web3 Gateway</h2>
-              <p className="text-blue-100 text-lg mb-6">
-                Securely manage your cryptocurrency on Holesky testnet with our easy-to-use web wallet.
+          <div className="w-full md:w-1/2 bg-gradient-to-br from-purple-600 via-blue-600 to-indigo-700 p-8 text-white flex flex-col justify-center relative overflow-hidden">
+            <div className="relative z-10 mb-8">
+              <div className="floating">
+                <LucideWallet className="w-20 h-20 mb-6 opacity-90" />
+              </div>
+              <h2 className="text-4xl font-bold mb-4 bg-gradient-to-r from-white to-blue-100 bg-clip-text text-transparent">Your Web3 Gateway</h2>
+              <p className="text-blue-100 text-xl mb-6 leading-relaxed">
+                🌟 Securely manage your cryptocurrency on Holesky testnet with our beautiful, easy-to-use web wallet.
               </p>
             </div>
+            
+            {/* Decorative Elements */}
+            <div className="absolute top-10 right-10 w-32 h-32 bg-white/10 rounded-full blur-3xl"></div>
+            <div className="absolute bottom-10 left-10 w-24 h-24 bg-blue-300/20 rounded-full blur-2xl"></div>
 
-            <div className="space-y-4">
-              <div className="flex items-start gap-3">
-                <div className="w-2 h-2 bg-blue-300 rounded-full mt-2 flex-shrink-0"></div>
+            <div className="space-y-6 relative z-10">
+              <div className="flex items-start gap-4">
+                <div className="w-3 h-3 bg-gradient-to-r from-yellow-400 to-orange-500 rounded-full mt-2 flex-shrink-0 shadow-lg"></div>
                 <div>
-                  <h3 className="font-semibold text-blue-100">Create & Import Wallets</h3>
-                  <p className="text-sm text-blue-200">Generate new addresses or import existing ones with private keys</p>
+                  <h3 className="font-bold text-white text-lg">✨ Create & Import Wallets</h3>
+                  <p className="text-blue-100">Generate new addresses or import existing ones with private keys</p>
                 </div>
               </div>
-              <div className="flex items-start gap-3">
-                <div className="w-2 h-2 bg-blue-300 rounded-full mt-2 flex-shrink-0"></div>
+              <div className="flex items-start gap-4">
+                <div className="w-3 h-3 bg-gradient-to-r from-green-400 to-cyan-500 rounded-full mt-2 flex-shrink-0 shadow-lg"></div>
                 <div>
-                  <h3 className="font-semibold text-blue-100">Send & Receive ETH</h3>
-                  <p className="text-sm text-blue-200">Transfer Ethereum easily on the Holesky testnet</p>
+                  <h3 className="font-bold text-white text-lg">💸 Send & Receive ETH</h3>
+                  <p className="text-blue-100">Transfer Ethereum easily on the Holesky testnet</p>
                 </div>
               </div>
-              <div className="flex items-start gap-3">
-                <div className="w-2 h-2 bg-blue-300 rounded-full mt-2 flex-shrink-0"></div>
+              <div className="flex items-start gap-4">
+                <div className="w-3 h-3 bg-gradient-to-r from-pink-400 to-purple-500 rounded-full mt-2 flex-shrink-0 shadow-lg"></div>
                 <div>
-                  <h3 className="font-semibold text-blue-100">Easy to Use</h3>
-                  <p className="text-sm text-blue-200">Simple interface for managing your Web3 wallet</p>
+                  <h3 className="font-bold text-white text-lg">🎨 Beautiful & Easy</h3>
+                  <p className="text-blue-100">Modern interface designed for the best user experience</p>
                 </div>
               </div>
             </div>

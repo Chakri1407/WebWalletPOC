@@ -167,15 +167,17 @@ export default function Wallet() {
   };
 
   return (
-    <div className="max-w-md mx-auto bg-white shadow-lg rounded-lg p-6">
-      <div className="flex items-center gap-2 mb-6">
-        <LucideWallet className="w-6 h-6 text-blue-600" />
-        <h1 className="text-2xl font-bold text-gray-800">Web Wallet</h1>
+    <div className="max-w-md mx-auto card p-8 m-4">
+      <div className="flex items-center gap-3 mb-8 justify-center">
+        <div className="floating">
+          <LucideWallet className="w-8 h-8 text-purple-600" />
+        </div>
+        <h1 className="text-3xl font-bold gradient-text">Web Wallet</h1>
       </div>
 
-      <div className="mb-4 p-3 bg-blue-50 rounded-lg">
-        <p className="text-sm text-blue-700">
-          <strong>Network:</strong> {HOLESKY_CONFIG.chainName} Testnet
+      <div className="mb-6 glass p-4 rounded-2xl">
+        <p className="text-sm text-white font-semibold text-center">
+          <strong>🌐 Network:</strong> {HOLESKY_CONFIG.chainName} Testnet
         </p>
       </div>
 
@@ -184,109 +186,115 @@ export default function Wallet() {
           <button
             onClick={createWallet}
             disabled={isLoading}
-            className="w-full bg-blue-600 text-white p-3 rounded-lg hover:bg-blue-700 disabled:opacity-50 flex items-center justify-center gap-2"
+            className="w-full btn-primary flex items-center justify-center gap-2 text-lg py-4 disabled:opacity-50"
           >
-            <LucideWallet className="w-4 h-4" />
-            {isLoading ? 'Creating...' : 'Create New Wallet'}
+            <LucideWallet className="w-5 h-5" />
+            {isLoading ? 'Creating...' : '✨ Create New Wallet'}
           </button>
 
-          <div className="border-t pt-4">
-            <h3 className="text-lg font-semibold mb-2 flex items-center gap-2">
-              <Key className="w-4 h-4" />
-              Import Wallet
+          <div className="mt-6 pt-6 border-t border-gray-200">
+            <h3 className="text-xl font-bold mb-4 flex items-center gap-3 text-gray-800">
+              <div className="p-2 bg-gradient-to-r from-green-400 to-blue-500 rounded-full">
+                <Key className="w-5 h-5 text-white" />
+              </div>
+              Import Existing Wallet
             </h3>
             <input
               type="password"
-              placeholder="Enter private key"
+              placeholder="🔑 Enter your private key"
               value={importPrivateKey}
               onChange={(e) => setImportPrivateKey(e.target.value)}
-              className="w-full p-2 border rounded-lg mb-2"
+              className="form-input mb-4"
             />
             <button
               onClick={importWallet}
               disabled={isLoading}
-              className="w-full bg-green-600 text-white p-2 rounded-lg hover:bg-green-700 disabled:opacity-50"
+              className="w-full btn-success text-lg py-4 disabled:opacity-50"
             >
-              {isLoading ? 'Importing...' : 'Import Wallet'}
+              {isLoading ? '⏳ Importing...' : '📥 Import Wallet'}
             </button>
           </div>
         </div>
       ) : (
-        <div className="space-y-4">
+        <div className="space-y-6">
           {/* Wallet Info */}
-          <div className="bg-gray-50 p-4 rounded-lg">
-            <div className="flex items-center justify-between mb-2">
-              <span className="text-sm font-medium text-gray-600">Address:</span>
+          <div className="glass p-6 rounded-2xl">
+            <div className="flex items-center justify-between mb-3">
+              <span className="text-sm font-bold text-white">💳 Wallet Address:</span>
               <button
                 onClick={copyAddress}
-                className="text-blue-600 hover:text-blue-800 flex items-center gap-1"
+                className="btn-secondary px-3 py-2 text-sm flex items-center gap-2"
               >
                 <Copy className="w-3 h-3" />
                 Copy
               </button>
             </div>
-            <p className="text-sm font-mono bg-white p-2 rounded border break-all">
+            <p className="text-sm font-mono bg-white/20 backdrop-blur-sm p-3 rounded-xl border border-white/30 break-all text-white">
               {wallet.address}
             </p>
             
-            <div className="mt-3">
-              <div className="flex items-center justify-between">
-                <span className="text-sm font-medium text-gray-600">Balance:</span>
+            <div className="mt-4">
+              <div className="flex items-center justify-between mb-2">
+                <span className="text-sm font-bold text-white">💰 Balance:</span>
                 <button
                   onClick={refreshBalance}
                   disabled={isLoading}
-                  className="text-blue-600 hover:text-blue-800 text-sm"
+                  className="text-white/80 hover:text-white text-sm underline"
                 >
-                  Refresh
+                  🔄 Refresh
                 </button>
               </div>
-              <p className="text-xl font-bold text-gray-800">
+              <p className="text-3xl font-black text-white bg-gradient-to-r from-yellow-400 via-pink-500 to-red-500 bg-clip-text text-transparent">
                 {wallet.balance} ETH
               </p>
             </div>
           </div>
 
           {/* Send ETH */}
-          <div className="border-t pt-4">
-            <h3 className="text-lg font-semibold mb-2 flex items-center gap-2">
-              <Send className="w-4 h-4" />
+          <div className="pt-4">
+            <h3 className="text-xl font-bold mb-4 flex items-center gap-3 text-gray-800">
+              <div className="p-2 bg-gradient-to-r from-orange-400 to-pink-500 rounded-full">
+                <Send className="w-5 h-5 text-white" />
+              </div>
               Send ETH
             </h3>
             <input
               type="text"
-              placeholder="Recipient address"
+              placeholder="🎯 Recipient address"
               value={sendToAddress}
               onChange={(e) => setSendToAddress(e.target.value)}
-              className="w-full p-2 border rounded-lg mb-2"
+              className="form-input mb-4"
             />
             <input
               type="number"
               step="0.001"
-              placeholder="Amount (ETH)"
+              placeholder="💎 Amount (ETH)"
               value={sendAmount}
               onChange={(e) => setSendAmount(e.target.value)}
-              className="w-full p-2 border rounded-lg mb-2"
+              className="form-input mb-4"
             />
             <button
               onClick={sendETH}
               disabled={isLoading}
-              className="w-full bg-orange-600 text-white p-2 rounded-lg hover:bg-orange-700 disabled:opacity-50"
+              className="w-full btn-secondary text-lg py-4 disabled:opacity-50"
             >
-              {isLoading ? 'Sending...' : 'Send ETH'}
+              {isLoading ? '🚀 Sending...' : '💸 Send ETH'}
             </button>
           </div>
 
           {/* Receive */}
-          <div className="border-t pt-4">
-            <h3 className="text-lg font-semibold mb-2 flex items-center gap-2">
-              <Download className="w-4 h-4" />
+          <div className="pt-6 mt-6 border-t border-gray-200">
+            <h3 className="text-xl font-bold mb-4 flex items-center gap-3 text-gray-800">
+              <div className="p-2 bg-gradient-to-r from-green-400 to-cyan-500 rounded-full">
+                <Download className="w-5 h-5 text-white" />
+              </div>
               Receive ETH
             </h3>
-            <p className="text-sm text-gray-600 mb-2">
-              Share your address to receive ETH on Holesky testnet:
+            <p className="text-sm text-gray-600 mb-4 text-center">
+              💡 Share your address to receive ETH on Holesky testnet
             </p>
-            <div className="bg-white border p-2 rounded-lg">
-              <p className="text-sm font-mono break-all">{wallet.address}</p>
+            <div className="glass p-4 rounded-2xl">
+              <p className="text-sm font-mono break-all text-white text-center">{wallet.address}</p>
             </div>
           </div>
         </div>
