@@ -171,6 +171,16 @@ async function saveTransaction(userId, walletAddress, hash, toAddress, fromAddre
   return result.rows[0];
 }
 
+async function getTransactionByHash(hash, userId) {
+  const query = `
+    SELECT * FROM transactions 
+    WHERE hash = $1 AND user_id = $2
+  `;
+  
+  const result = await pool.query(query, [hash, userId]);
+  return result.rows[0];
+}
+
 async function updateTransactionStatus(hash, status) {
   const result = await pool.query(
     'UPDATE transactions SET status = $1 WHERE hash = $2 RETURNING *',
@@ -207,6 +217,7 @@ module.exports = {
   setActiveWallet,
   deleteWallet,
   saveTransaction,
+  getTransactionByHash,
   updateTransactionStatus,
   getUserTransactions,
   pool

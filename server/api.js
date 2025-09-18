@@ -3,28 +3,73 @@ const express = require('express');
 const jwt = require('jsonwebtoken');
 const crypto = require('crypto');
 const cors = require('cors');
+const scrypt = require('crypto').scrypt;
+const { ethers } = require('ethers');
 const db = require('./database');
 
 const app = express();
-const JWT_SECRET = process.env.JWT_SECRET || crypto.randomBytes(64).toString('hex');
+const JWT_SECRET = process.env.JWT_SECRET || (() => {
+  console.warn('WARNING: JWT_SECRET not set, using random key. Tokens will be invalid after restart.');
+  return crypto.randomBytes(64).toString('hex');
+})();
 
 // Middleware
 app.use(cors());
 app.use(express.json());
 
-// Simple encryption for private keys (in production, use proper key management)
+// Secure private key encryption using AES-256-GCM with proper KDF
 function encryptPrivateKey(privateKey, userPassword) {
-  const cipher = crypto.createCipher('aes-256-cbc', userPassword);
-  let encrypted = cipher.update(privateKey, 'utf8', 'hex');
-  encrypted += cipher.final('hex');
-  return encrypted;
+  const salt = crypto.randomBytes(32);
+  const iv = crypto.randomBytes(12); // 12 bytes for GCM
+  
+  return new Promise((resolve, reject) => {
+    scrypt(userPassword, salt, 32, (err, derivedKey) => {
+      if (err) reject(err);
+      
+      try {
+        const cipher = crypto.createCipheriv('aes-256-gcm', derivedKey, iv);
+        let encrypted = cipher.update(privateKey, 'utf8', 'hex');
+        encrypted += cipher.final('hex');
+        const authTag = cipher.getAuthTag();
+        
+        // Return JSON string for database storage
+        const encryptedData = {
+          salt: salt.toString('hex'),
+          iv: iv.toString('hex'),
+          encrypted,
+          authTag: authTag.toString('hex')
+        };
+        resolve(JSON.stringify(encryptedData));
+      } catch (error) {
+        reject(error);
+      }
+    });
+  });
 }
 
-function decryptPrivateKey(encryptedPrivateKey, userPassword) {
-  const decipher = crypto.createDecipher('aes-256-cbc', userPassword);
-  let decrypted = decipher.update(encryptedPrivateKey, 'hex', 'utf8');
-  decrypted += decipher.final('utf8');
-  return decrypted;
+function decryptPrivateKey(encryptedDataString, userPassword) {
+  return new Promise((resolve, reject) => {
+    try {
+      const { salt, iv, encrypted, authTag } = JSON.parse(encryptedDataString);
+      
+      scrypt(userPassword, Buffer.from(salt, 'hex'), 32, (err, derivedKey) => {
+        if (err) reject(err);
+        
+        try {
+          const decipher = crypto.createDecipheriv('aes-256-gcm', derivedKey, Buffer.from(iv, 'hex'));
+          decipher.setAuthTag(Buffer.from(authTag, 'hex'));
+          
+          let decrypted = decipher.update(encrypted, 'hex', 'utf8');
+          decrypted += decipher.final('utf8');
+          resolve(decrypted);
+        } catch (error) {
+          reject(error);
+        }
+      });
+    } catch (error) {
+      reject(error);
+    }
+  });
 }
 
 // JWT middleware
@@ -118,7 +163,15 @@ app.get('/api/user', authenticateToken, async (req, res) => {
 app.get('/api/wallets', authenticateToken, async (req, res) => {
   try {
     const wallets = await db.getUserWallets(req.user.id);
-    res.json(wallets);
+    // Convert snake_case to camelCase for client compatibility
+    const formattedWallets = wallets.map(wallet => ({
+      id: wallet.id,
+      accountName: wallet.account_name,
+      address: wallet.address,
+      isActive: wallet.is_active,
+      createdAt: wallet.created_at
+    }));
+    res.json(formattedWallets);
   } catch (error) {
     console.error('Get wallets error:', error);
     res.status(500).json({ error: 'Failed to get wallets' });
@@ -146,8 +199,13 @@ app.post('/api/wallets', authenticateToken, async (req, res) => {
       wallet = ethers.Wallet.createRandom();
     }
 
-    // Encrypt private key with user's email as password (simple approach)
-    const encryptedPrivateKey = encryptPrivateKey(wallet.privateKey, req.user.email);
+    // Require password for private key encryption
+    const userPassword = req.body.password;
+    if (!userPassword) {
+      return res.status(400).json({ error: 'Password required for wallet encryption' });
+    }
+    
+    const encryptedPrivateKey = await encryptPrivateKey(wallet.privateKey, userPassword);
 
     const newWallet = await db.createWallet(
       req.user.id,
@@ -206,20 +264,26 @@ app.delete('/api/wallets/:id', authenticateToken, async (req, res) => {
   }
 });
 
-app.get('/api/wallets/:id/private-key', authenticateToken, async (req, res) => {
+app.post('/api/wallets/:id/private-key', authenticateToken, async (req, res) => {
   try {
     const walletId = parseInt(req.params.id);
+    const { password } = req.body;
+    
+    if (!password) {
+      return res.status(400).json({ error: 'Password required to decrypt private key' });
+    }
+    
     const encryptedPrivateKey = await db.getWalletPrivateKey(walletId, req.user.id);
     
     if (!encryptedPrivateKey) {
       return res.status(404).json({ error: 'Wallet not found' });
     }
 
-    const privateKey = decryptPrivateKey(encryptedPrivateKey, req.user.email);
+    const privateKey = await decryptPrivateKey(encryptedPrivateKey, password);
     res.json({ privateKey });
   } catch (error) {
     console.error('Get private key error:', error);
-    res.status(500).json({ error: 'Failed to get private key' });
+    res.status(500).json({ error: 'Failed to decrypt private key' });
   }
 });
 
@@ -266,6 +330,12 @@ app.put('/api/transactions/:hash', authenticateToken, async (req, res) => {
   try {
     const { hash } = req.params;
     const { status } = req.body;
+
+    // Verify the transaction belongs to the authenticated user
+    const existingTx = await db.getTransactionByHash(hash, req.user.id);
+    if (!existingTx) {
+      return res.status(404).json({ error: 'Transaction not found or unauthorized' });
+    }
 
     const transaction = await db.updateTransactionStatus(hash, status);
     
