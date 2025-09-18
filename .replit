@@ -16,15 +16,17 @@ publicDir = "dist"
 
 [[ports]]
 localPort = 5000
-externalPort = 80
+externalPort = 3000
 
 [[ports]]
 localPort = 5173
+
+[[ports]]
+localPort = 35237
 externalPort = 80
 
 [[ports]]
 localPort = 35491
-externalPort = 3000
 
 [agent]
 expertMode = true
