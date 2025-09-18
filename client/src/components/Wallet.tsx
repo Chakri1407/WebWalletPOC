@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import { useState, useEffect } from 'react';
 import { ethers } from 'ethers';
 import { Wallet as LucideWallet, Send, Download, Copy, Key } from 'lucide-react';
 
@@ -50,7 +50,7 @@ export default function Wallet() {
       
       if (provider) {
         const walletWithProvider = newWallet.connect(provider);
-        const balance = await walletWithProvider.provider.getBalance(newWallet.address);
+        const balance = await walletWithProvider.provider!.getBalance(newWallet.address);
         
         setWallet({
           address: newWallet.address,
@@ -80,7 +80,7 @@ export default function Wallet() {
       
       if (provider) {
         const walletWithProvider = importedWallet.connect(provider);
-        const balance = await walletWithProvider.provider.getBalance(importedWallet.address);
+        const balance = await walletWithProvider.provider!.getBalance(importedWallet.address);
         
         setWallet({
           address: importedWallet.address,

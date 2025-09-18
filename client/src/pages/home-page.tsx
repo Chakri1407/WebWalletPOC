@@ -1,4 +1,3 @@
-import React from 'react';
 import { useAuth } from '@/hooks/use-auth';
 import Wallet from '@/components/Wallet';
 import { LogOut } from 'lucide-react';
