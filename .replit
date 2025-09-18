@@ -23,10 +23,6 @@ externalPort = 80
 localPort = 5000
 externalPort = 3000
 
-[[ports]]
-localPort = 36759
-externalPort = 3002
-
 [agent]
 expertMode = true
 integrations = ["javascript_auth:1.0.0"]

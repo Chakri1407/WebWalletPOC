@@ -1,90 +1,97 @@
-// Server-side database operations using PostgreSQL
-const { Pool } = require('pg');
+// MongoDB database operations for Web3 Wallet
+const { MongoClient, ObjectId } = require('mongodb');
 const bcrypt = require('bcrypt');
 
-// Initialize PostgreSQL connection
-const pool = new Pool({
-  connectionString: process.env.DATABASE_URL,
-});
+// Database connection
+let db;
+let client;
 
-// Initialize database tables
+async function connectToMongoDB() {
+  if (db) return db;
+  
+  const mongoUrl = process.env.MONGODB_URI || 'mongodb://localhost:27017/webwallet';
+  console.log('Connecting to MongoDB...');
+  
+  client = new MongoClient(mongoUrl);
+  await client.connect();
+  db = client.db('webwallet');
+  console.log('✅ Connected to MongoDB');
+  return db;
+}
+
+// Initialize database and collections
 async function initializeDatabase() {
   try {
-    await pool.query(`
-      CREATE TABLE IF NOT EXISTS users (
-        id SERIAL PRIMARY KEY,
-        email VARCHAR(255) UNIQUE NOT NULL,
-        username VARCHAR(255) NOT NULL,
-        password_hash VARCHAR(255) NOT NULL,
-        created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
-      )
-    `);
-
-    await pool.query(`
-      CREATE TABLE IF NOT EXISTS wallet_accounts (
-        id SERIAL PRIMARY KEY,
-        user_id INTEGER REFERENCES users(id) ON DELETE CASCADE,
-        account_name VARCHAR(255) NOT NULL,
-        address VARCHAR(42) NOT NULL,
-        private_key_encrypted TEXT NOT NULL,
-        is_active BOOLEAN DEFAULT FALSE,
-        created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
-      )
-    `);
-
-    await pool.query(`
-      CREATE TABLE IF NOT EXISTS transactions (
-        id SERIAL PRIMARY KEY,
-        user_id INTEGER REFERENCES users(id) ON DELETE CASCADE,
-        wallet_address VARCHAR(42) NOT NULL,
-        hash VARCHAR(66) UNIQUE NOT NULL,
-        to_address VARCHAR(42) NOT NULL,
-        from_address VARCHAR(42) NOT NULL,
-        value VARCHAR(255) NOT NULL,
-        timestamp BIGINT NOT NULL,
-        status VARCHAR(20) DEFAULT 'pending',
-        tx_type VARCHAR(20) NOT NULL,
-        block_number INTEGER,
-        created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
-      )
-    `);
-
-    console.log('Database tables initialized successfully');
+    const database = await connectToMongoDB();
+    
+    // Create collections if they don't exist
+    const collections = await database.listCollections().toArray();
+    const collectionNames = collections.map(c => c.name);
+    
+    if (!collectionNames.includes('users')) {
+      await database.createCollection('users');
+      await database.collection('users').createIndex({ email: 1 }, { unique: true });
+      console.log('Created users collection');
+    }
+    
+    if (!collectionNames.includes('walletAccounts')) {
+      await database.createCollection('walletAccounts');
+      await database.collection('walletAccounts').createIndex({ userId: 1 });
+      await database.collection('walletAccounts').createIndex({ address: 1 });
+      console.log('Created walletAccounts collection');
+    }
+    
+    if (!collectionNames.includes('transactions')) {
+      await database.createCollection('transactions');
+      await database.collection('transactions').createIndex({ hash: 1 }, { unique: true });
+      await database.collection('transactions').createIndex({ userId: 1 });
+      await database.collection('transactions').createIndex({ walletAddress: 1 });
+      console.log('Created transactions collection');
+    }
+    
+    console.log('📊 MongoDB database initialized successfully');
   } catch (error) {
-    console.error('Error initializing database:', error);
+    console.error('❌ Error initializing MongoDB:', error);
     throw error;
   }
 }
 
 // User operations
 async function createUser(email, username, password) {
+  const database = await connectToMongoDB();
   const saltRounds = 12;
   const passwordHash = await bcrypt.hash(password, saltRounds);
   
-  const result = await pool.query(
-    'INSERT INTO users (email, username, password_hash) VALUES ($1, $2, $3) RETURNING id, email, username, created_at',
-    [email, username, passwordHash]
-  );
+  const user = {
+    email,
+    username,
+    passwordHash,
+    createdAt: new Date()
+  };
   
-  return result.rows[0];
+  const result = await database.collection('users').insertOne(user);
+  
+  return {
+    id: result.insertedId.toString(),
+    email: user.email,
+    username: user.username,
+    createdAt: user.createdAt
+  };
 }
 
 async function authenticateUser(email, password) {
-  const result = await pool.query(
-    'SELECT id, email, username, password_hash FROM users WHERE email = $1',
-    [email]
-  );
+  const database = await connectToMongoDB();
+  const user = await database.collection('users').findOne({ email });
   
-  if (result.rows.length === 0) {
+  if (!user) {
     return null;
   }
   
-  const user = result.rows[0];
-  const isValid = await bcrypt.compare(password, user.password_hash);
+  const isValid = await bcrypt.compare(password, user.passwordHash);
   
   if (isValid) {
     return {
-      id: user.id,
+      id: user._id.toString(),
       email: user.email,
       username: user.username
     };
@@ -94,116 +101,202 @@ async function authenticateUser(email, password) {
 }
 
 async function findUserById(userId) {
-  const result = await pool.query(
-    'SELECT id, email, username, created_at FROM users WHERE id = $1',
-    [userId]
-  );
+  const database = await connectToMongoDB();
+  const user = await database.collection('users').findOne({ 
+    _id: new ObjectId(userId) 
+  });
   
-  return result.rows[0] || null;
+  if (!user) return null;
+  
+  return {
+    id: user._id.toString(),
+    email: user.email,
+    username: user.username,
+    createdAt: user.createdAt
+  };
 }
 
 // Wallet operations
 async function createWallet(userId, accountName, address, privateKeyEncrypted) {
+  const database = await connectToMongoDB();
+  
   // Deactivate other wallets for this user
-  await pool.query(
-    'UPDATE wallet_accounts SET is_active = FALSE WHERE user_id = $1',
-    [userId]
+  await database.collection('walletAccounts').updateMany(
+    { userId: new ObjectId(userId) },
+    { $set: { isActive: false } }
   );
   
-  const result = await pool.query(
-    'INSERT INTO wallet_accounts (user_id, account_name, address, private_key_encrypted, is_active) VALUES ($1, $2, $3, $4, TRUE) RETURNING *',
-    [userId, accountName, address, privateKeyEncrypted]
-  );
+  const wallet = {
+    userId: new ObjectId(userId),
+    accountName,
+    address,
+    privateKeyEncrypted,
+    isActive: true,
+    createdAt: new Date()
+  };
   
-  return result.rows[0];
+  const result = await database.collection('walletAccounts').insertOne(wallet);
+  
+  return {
+    id: result.insertedId.toString(),
+    userId: wallet.userId.toString(),
+    account_name: wallet.accountName,
+    address: wallet.address,
+    is_active: wallet.isActive,
+    created_at: wallet.createdAt
+  };
 }
 
 async function getUserWallets(userId) {
-  const result = await pool.query(
-    'SELECT id, user_id, account_name, address, is_active, created_at FROM wallet_accounts WHERE user_id = $1 ORDER BY created_at DESC',
-    [userId]
-  );
+  const database = await connectToMongoDB();
+  const wallets = await database.collection('walletAccounts')
+    .find({ userId: new ObjectId(userId) })
+    .sort({ createdAt: -1 })
+    .toArray();
   
-  return result.rows;
+  return wallets.map(wallet => ({
+    id: wallet._id.toString(),
+    account_name: wallet.accountName,
+    address: wallet.address,
+    is_active: wallet.isActive,
+    created_at: wallet.createdAt
+  }));
 }
 
 async function getWalletPrivateKey(walletId, userId) {
-  const result = await pool.query(
-    'SELECT private_key_encrypted FROM wallet_accounts WHERE id = $1 AND user_id = $2',
-    [walletId, userId]
-  );
+  const database = await connectToMongoDB();
+  const wallet = await database.collection('walletAccounts').findOne({
+    _id: new ObjectId(walletId),
+    userId: new ObjectId(userId)
+  });
   
-  return result.rows[0]?.private_key_encrypted || null;
+  return wallet?.privateKeyEncrypted || null;
 }
 
 async function setActiveWallet(walletId, userId) {
+  const database = await connectToMongoDB();
+  
   // Deactivate all wallets for user
-  await pool.query(
-    'UPDATE wallet_accounts SET is_active = FALSE WHERE user_id = $1',
-    [userId]
+  await database.collection('walletAccounts').updateMany(
+    { userId: new ObjectId(userId) },
+    { $set: { isActive: false } }
   );
   
   // Activate selected wallet
-  const result = await pool.query(
-    'UPDATE wallet_accounts SET is_active = TRUE WHERE id = $1 AND user_id = $2 RETURNING *',
-    [walletId, userId]
+  const result = await database.collection('walletAccounts').findOneAndUpdate(
+    { _id: new ObjectId(walletId), userId: new ObjectId(userId) },
+    { $set: { isActive: true } },
+    { returnDocument: 'after' }
   );
   
-  return result.rows[0];
+  if (!result.value) return null;
+  
+  return {
+    id: result.value._id.toString(),
+    account_name: result.value.accountName,
+    address: result.value.address,
+    is_active: result.value.isActive,
+    created_at: result.value.createdAt
+  };
 }
 
 async function deleteWallet(walletId, userId) {
-  const result = await pool.query(
-    'DELETE FROM wallet_accounts WHERE id = $1 AND user_id = $2 RETURNING *',
-    [walletId, userId]
-  );
+  const database = await connectToMongoDB();
+  const result = await database.collection('walletAccounts').findOneAndDelete({
+    _id: new ObjectId(walletId),
+    userId: new ObjectId(userId)
+  });
   
-  return result.rows[0];
+  return result.value;
 }
 
 // Transaction operations
 async function saveTransaction(userId, walletAddress, hash, toAddress, fromAddress, value, timestamp, txType, blockNumber = null) {
-  const result = await pool.query(
-    'INSERT INTO transactions (user_id, wallet_address, hash, to_address, from_address, value, timestamp, tx_type, block_number) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9) RETURNING *',
-    [userId, walletAddress, hash, toAddress, fromAddress, value, timestamp, txType, blockNumber]
-  );
+  const database = await connectToMongoDB();
   
-  return result.rows[0];
+  const transaction = {
+    userId: new ObjectId(userId),
+    walletAddress,
+    hash,
+    toAddress,
+    fromAddress,
+    value,
+    timestamp,
+    status: 'pending',
+    txType,
+    blockNumber,
+    createdAt: new Date()
+  };
+  
+  const result = await database.collection('transactions').insertOne(transaction);
+  
+  return {
+    id: result.insertedId.toString(),
+    ...transaction,
+    userId: transaction.userId.toString()
+  };
 }
 
 async function getTransactionByHash(hash, userId) {
-  const query = `
-    SELECT * FROM transactions 
-    WHERE hash = $1 AND user_id = $2
-  `;
+  const database = await connectToMongoDB();
+  const transaction = await database.collection('transactions').findOne({
+    hash,
+    userId: new ObjectId(userId)
+  });
   
-  const result = await pool.query(query, [hash, userId]);
-  return result.rows[0];
+  if (!transaction) return null;
+  
+  return {
+    ...transaction,
+    id: transaction._id.toString(),
+    userId: transaction.userId.toString()
+  };
 }
 
 async function updateTransactionStatus(hash, status) {
-  const result = await pool.query(
-    'UPDATE transactions SET status = $1 WHERE hash = $2 RETURNING *',
-    [status, hash]
+  const database = await connectToMongoDB();
+  const result = await database.collection('transactions').findOneAndUpdate(
+    { hash },
+    { $set: { status, updatedAt: new Date() } },
+    { returnDocument: 'after' }
   );
   
-  return result.rows[0];
+  if (!result.value) return null;
+  
+  return {
+    ...result.value,
+    id: result.value._id.toString(),
+    userId: result.value.userId.toString()
+  };
 }
 
 async function getUserTransactions(userId, walletAddress = null, limit = 50) {
-  let query = 'SELECT * FROM transactions WHERE user_id = $1';
-  let params = [userId];
+  const database = await connectToMongoDB();
   
+  const query = { userId: new ObjectId(userId) };
   if (walletAddress) {
-    query += ' AND wallet_address = $2';
-    params.push(walletAddress);
+    query.walletAddress = walletAddress;
   }
   
-  query += ' ORDER BY timestamp DESC LIMIT $' + (params.length + 1);
-  params.push(limit);
+  const transactions = await database.collection('transactions')
+    .find(query)
+    .sort({ timestamp: -1 })
+    .limit(limit)
+    .toArray();
   
-  const result = await pool.query(query, params);
-  return result.rows;
+  return transactions.map(tx => ({
+    ...tx,
+    id: tx._id.toString(),
+    userId: tx.userId.toString()
+  }));
+}
+
+// Cleanup function
+async function closeConnection() {
+  if (client) {
+    await client.close();
+    console.log('MongoDB connection closed');
+  }
 }
 
 module.exports = {
@@ -220,5 +313,5 @@ module.exports = {
   getTransactionByHash,
   updateTransactionStatus,
   getUserTransactions,
-  pool
+  closeConnection
 };
