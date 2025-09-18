@@ -1,4 +1,4 @@
-import React, { ReactNode, createContext, useContext } from "react";
+import { ReactNode, createContext, useContext } from "react";
 import {
   useQuery,
   useMutation,
@@ -33,7 +33,7 @@ type RegisterData = {
 };
 
 // Mock API functions using localStorage for persistence
-const apiRequest = async (method: string, url: string, data?: any) => {
+const apiRequest = async (method: string, url: string, data?: any): Promise<User | null> => {
   // Simulate API delay
   await new Promise(resolve => setTimeout(resolve, 500));
   
@@ -45,7 +45,7 @@ const apiRequest = async (method: string, url: string, data?: any) => {
       const user = JSON.parse(storedUser);
       if (user.email === email && user.password === password) {
         localStorage.setItem('webwallet_session', JSON.stringify(user));
-        return { json: async () => ({ id: user.id, email: user.email, username: user.username }) };
+        return { id: user.id, email: user.email, username: user.username };
       }
     }
     throw new Error('Invalid email or password');
@@ -58,21 +58,21 @@ const apiRequest = async (method: string, url: string, data?: any) => {
     localStorage.setItem('webwallet_user', JSON.stringify(newUser));
     localStorage.setItem('webwallet_session', JSON.stringify(newUser));
     
-    return { json: async () => ({ id: newUser.id, email: newUser.email, username: newUser.username }) };
+    return { id: newUser.id, email: newUser.email, username: newUser.username };
   }
   
   if (url === '/api/user' && method === 'GET') {
     const session = localStorage.getItem('webwallet_session');
     if (session) {
       const user = JSON.parse(session);
-      return { json: async () => ({ id: user.id, email: user.email, username: user.username }) };
+      return { id: user.id, email: user.email, username: user.username };
     }
-    return { json: async () => null };
+    return null;
   }
   
   if (url === '/api/logout' && method === 'POST') {
     localStorage.removeItem('webwallet_session');
-    return { json: async () => ({}) };
+    return null;
   }
   
   throw new Error('API endpoint not found');
@@ -91,8 +91,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     queryKey: ["/api/user"],
     queryFn: async () => {
       try {
-        const res = await apiRequest("GET", "/api/user");
-        return await res.json();
+        return await apiRequest("GET", "/api/user");
       } catch {
         return null;
       }
@@ -101,8 +100,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   const loginMutation = useMutation({
     mutationFn: async (credentials: LoginData) => {
-      const res = await apiRequest("POST", "/api/login", credentials);
-      return await res.json();
+      const result = await apiRequest("POST", "/api/login", credentials);
+      if (!result) throw new Error('Login failed');
+      return result;
     },
     onSuccess: (user: User) => {
       queryClient.setQueryData(["/api/user"], user);
@@ -114,8 +114,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   const registerMutation = useMutation({
     mutationFn: async (newUser: RegisterData) => {
-      const res = await apiRequest("POST", "/api/register", newUser);
-      return await res.json();
+      const result = await apiRequest("POST", "/api/register", newUser);
+      if (!result) throw new Error('Registration failed');
+      return result;
     },
     onSuccess: (user: User) => {
       queryClient.setQueryData(["/api/user"], user);
