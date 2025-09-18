@@ -1,20 +1,9 @@
-import QRCode from 'qrcode';
-
 export class QRGenerator {
   static async generateAddressQR(address: string): Promise<string> {
     try {
-      // Generate QR code as data URL for Ethereum address
-      const qrCodeDataURL = await QRCode.toDataURL(address, {
-        errorCorrectionLevel: 'M',
-        margin: 1,
-        color: {
-          dark: '#000000',
-          light: '#FFFFFF'
-        },
-        width: 256
-      });
-      
-      return qrCodeDataURL;
+      // Using QR Server API (simpler than installing QRCode library)
+      const qrUrl = `https://api.qrserver.com/v1/create-qr-code/?size=256x256&data=${encodeURIComponent(address)}`;
+      return qrUrl;
     } catch (error) {
       console.error('Error generating QR code:', error);
       throw error;
@@ -23,26 +12,16 @@ export class QRGenerator {
 
   static async generatePaymentQR(address: string, amount?: string): Promise<string> {
     try {
-      // Create ethereum payment URI
       let uri = `ethereum:${address}`;
       if (amount) {
         uri += `?value=${amount}`;
       }
       
-      const qrCodeDataURL = await QRCode.toDataURL(uri, {
-        errorCorrectionLevel: 'M',
-        margin: 1,
-        color: {
-          dark: '#000000',
-          light: '#FFFFFF'
-        },
-        width: 256
-      });
-      
-      return qrCodeDataURL;
+      const qrUrl = `https://api.qrserver.com/v1/create-qr-code/?size=256x256&data=${encodeURIComponent(uri)}`;
+      return qrUrl;
     } catch (error) {
       console.error('Error generating payment QR code:', error);
       throw error;
     }
   }
-}
+} 

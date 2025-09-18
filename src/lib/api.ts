@@ -13,7 +13,7 @@ interface LoginResponse {
 }
 
 interface WalletAccount {
-  id: number;
+  id: string;
   accountName: string;
   address: string;
   isActive: boolean;
@@ -21,8 +21,8 @@ interface WalletAccount {
 }
 
 interface TransactionRecord {
-  id: number;
-  user_id: number;
+  id: string;
+  user_id: string;
   wallet_address: string;
   hash: string;
   to: string;
@@ -85,7 +85,6 @@ class ApiService {
 
       return await this.handleResponse<User>(response);
     } catch (error) {
-      // If token is invalid, remove it
       localStorage.removeItem('auth_token');
       return null;
     }
@@ -95,7 +94,7 @@ class ApiService {
     localStorage.removeItem('auth_token');
   }
 
-  // Wallet operations
+  // Wallet operations - FIXED
   static async getWallets(): Promise<WalletAccount[]> {
     const response = await fetch(`${API_BASE_URL}/wallets`, {
       headers: this.getAuthHeaders()
@@ -104,17 +103,22 @@ class ApiService {
     return this.handleResponse<WalletAccount[]>(response);
   }
 
-  static async createWallet(accountName: string, privateKey?: string): Promise<WalletAccount> {
+  // FIXED: Now includes password parameter
+  static async createWallet(accountName: string, password: string, privateKey?: string): Promise<WalletAccount> {
     const response = await fetch(`${API_BASE_URL}/wallets`, {
       method: 'POST',
       headers: this.getAuthHeaders(),
-      body: JSON.stringify({ accountName, privateKey })
+      body: JSON.stringify({ 
+        accountName, 
+        password, // Required field
+        privateKey 
+      })
     });
 
     return this.handleResponse<WalletAccount>(response);
   }
 
-  static async setActiveWallet(walletId: number): Promise<WalletAccount> {
+  static async setActiveWallet(walletId: string): Promise<WalletAccount> {
     const response = await fetch(`${API_BASE_URL}/wallets/${walletId}/active`, {
       method: 'PUT',
       headers: this.getAuthHeaders()
@@ -123,7 +127,7 @@ class ApiService {
     return this.handleResponse<WalletAccount>(response);
   }
 
-  static async deleteWallet(walletId: number): Promise<void> {
+  static async deleteWallet(walletId: string): Promise<void> {
     const response = await fetch(`${API_BASE_URL}/wallets/${walletId}`, {
       method: 'DELETE',
       headers: this.getAuthHeaders()
@@ -132,9 +136,11 @@ class ApiService {
     await this.handleResponse<{ message: string }>(response);
   }
 
-  static async getWalletPrivateKey(walletId: number): Promise<string> {
+  static async getWalletPrivateKey(walletId: string, password: string): Promise<string> {
     const response = await fetch(`${API_BASE_URL}/wallets/${walletId}/private-key`, {
-      headers: this.getAuthHeaders()
+      method: 'POST',
+      headers: this.getAuthHeaders(),
+      body: JSON.stringify({ password })
     });
 
     const result = await this.handleResponse<{ privateKey: string }>(response);
@@ -201,4 +207,4 @@ class ApiService {
 }
 
 export default ApiService;
-export type { User, WalletAccount, TransactionRecord, LoginResponse };
+export type { User, WalletAccount, TransactionRecord, LoginResponse }; 

@@ -1,246 +1,231 @@
 import { useState } from 'react';
-import { ethers } from 'ethers';
-import { LogOut, Wallet, Key } from 'lucide-react';
-import { useAuth } from '../hooks/use-auth';
-import ApiService from '../lib/api';
+import { Copy } from 'lucide-react';
+import { useWalletData } from '../hooks/useWalletData';
+import WalletHeader from './WalletHeader';
+import AccountSelector from './AccountSelector';
+import BalanceDisplay from './BalanceDisplay';
+import ActionButtons from './ActionButtons';
+import CreateAccountModal from './modals/CreateAccountModal';
+import ImportAccountModal from './modals/ImportAccountModal';
+import SendModal from './modals/SendModal';
+import ReceiveModal from './modals/ReceiveModal';
+import TransactionHistoryModal from './modals/TransactionHistoryModal';
 
 export default function EnhancedWallet() {
-  const { user, logoutMutation } = useAuth();
-  const [importPrivateKey, setImportPrivateKey] = useState('');
-  const [isCreating, setIsCreating] = useState(false);
-  const [isImporting, setIsImporting] = useState(false);
+  const {
+    accounts,
+    activeAccount,
+    isLoading,
+    provider,
+    loadAccounts,
+    switchAccount,
+    refreshBalance,
+    HOLESKY_CONFIG
+  } = useWalletData();
 
-  const handleCreateWallet = async () => {
-    if (!user) return;
-    
-    try {
-      setIsCreating(true);
-      const accountName = `Account ${Date.now()}`;
-      await ApiService.createWallet(accountName);
-      alert('✅ New wallet created successfully!');
-    } catch (error) {
-      console.error('Error creating wallet:', error);
-      alert('❌ Error creating wallet. Please try again.');
-    } finally {
-      setIsCreating(false);
+  // Modal states
+  const [showCreateModal, setShowCreateModal] = useState(false);
+  const [showImportModal, setShowImportModal] = useState(false);
+  const [showSendModal, setShowSendModal] = useState(false);
+  const [showReceiveModal, setShowReceiveModal] = useState(false);
+  const [showHistoryModal, setShowHistoryModal] = useState(false);
+
+  const copyAddress = () => {
+    if (activeAccount) {
+      navigator.clipboard.writeText(activeAccount.address);
+      alert('Address copied to clipboard!');
     }
   };
 
-  const handleImportWallet = async () => {
-    if (!user || !importPrivateKey.trim()) {
-      alert('Please enter a private key');
-      return;
-    }
-    
-    try {
-      setIsImporting(true);
-      
-      // Validate private key format
-      new ethers.Wallet(importPrivateKey.trim());
-      
-      const accountName = `Imported ${Date.now()}`;
-      await ApiService.createWallet(accountName, importPrivateKey.trim());
-      
-      setImportPrivateKey('');
-      alert('✅ Wallet imported successfully!');
-    } catch (error) {
-      console.error('Error importing wallet:', error);
-      alert('❌ Invalid private key or import failed. Please try again.');
-    } finally {
-      setIsImporting(false);
-    }
-  };
+  // Handle the first-time user flow
+  if (!activeAccount && accounts.length === 0) {
+    return (
+      <div style={{ 
+        minHeight: '100vh',
+        background: 'linear-gradient(135deg, #667eea 0%, #764ba2 100%)',
+        display: 'flex',
+        alignItems: 'center',
+        justifyContent: 'center',
+        padding: '20px'
+      }}>
+        <div style={{
+          background: 'white',
+          borderRadius: '20px',
+          padding: '40px',
+          textAlign: 'center',
+          maxWidth: '400px',
+          width: '100%'
+        }}>
+          <h2 style={{ fontSize: '24px', fontWeight: 'bold', marginBottom: '16px' }}>
+            Create Your First Account
+          </h2>
+          <p style={{ color: '#666', marginBottom: '30px' }}>
+            Get started by creating your first account to manage your crypto assets.
+          </p>
+          <button
+            onClick={() => setShowCreateModal(true)}
+            style={{
+              background: 'linear-gradient(135deg, #667eea 0%, #764ba2 100%)',
+              border: 'none',
+              borderRadius: '12px',
+              padding: '16px 32px',
+              color: 'white',
+              fontSize: '16px',
+              fontWeight: '600',
+              cursor: 'pointer',
+              width: '100%',
+              marginBottom: '12px'
+            }}
+          >
+            Create Account
+          </button>
+          <button
+            onClick={() => setShowImportModal(true)}
+            style={{
+              background: '#f3f4f6',
+              border: '2px solid #e5e7eb',
+              borderRadius: '12px',
+              padding: '16px 32px',
+              color: '#374151',
+              fontSize: '16px',
+              fontWeight: '600',
+              cursor: 'pointer',
+              width: '100%'
+            }}
+          >
+            Import Account
+          </button>
+        </div>
 
-  const handleLogout = () => {
-    logoutMutation.mutate();
-  };
+        {/* Modals for first-time setup */}
+        <CreateAccountModal 
+          show={showCreateModal}
+          onClose={() => setShowCreateModal(false)}
+          onSuccess={loadAccounts}
+        />
+        <ImportAccountModal 
+          show={showImportModal}
+          onClose={() => setShowImportModal(false)}
+          onSuccess={loadAccounts}
+        />
+      </div>
+    );
+  }
 
+  // Main wallet interface
   return (
     <div style={{
       minHeight: '100vh',
-      background: 'linear-gradient(135deg, #f5f7fa 0%, #c3cfe2 100%)',
-      padding: '20px',
+      background: 'linear-gradient(135deg, #f8fafc 0%, #e2e8f0 100%)',
       fontFamily: 'system-ui, -apple-system, sans-serif'
     }}>
-      {/* Logout Button */}
-      <div style={{ 
-        display: 'flex', 
-        justifyContent: 'flex-end', 
-        marginBottom: '30px' 
-      }}>
-        <button
-          onClick={handleLogout}
-          disabled={logoutMutation.isPending}
-          style={{
-            background: 'linear-gradient(135deg, #667eea 0%, #764ba2 100%)',
-            border: 'none',
-            borderRadius: '25px',
-            padding: '12px 24px',
-            color: 'white',
-            fontSize: '16px',
-            fontWeight: '600',
-            cursor: 'pointer',
-            display: 'flex',
-            alignItems: 'center',
-            gap: '8px',
-            boxShadow: '0 4px 15px rgba(0,0,0,0.2)',
-            transition: 'all 0.3s ease'
-          }}
-          onMouseOver={(e) => (e.target as HTMLElement).style.transform = 'translateY(-2px)'}
-          onMouseOut={(e) => (e.target as HTMLElement).style.transform = 'translateY(0)'}
-        >
-          <LogOut size={20} />
-          Logout
-        </button>
-      </div>
-
       <div style={{
-        maxWidth: '500px',
+        maxWidth: '400px',
         margin: '0 auto',
-        textAlign: 'center'
+        background: 'white',
+        minHeight: '100vh',
+        boxShadow: '0 0 50px rgba(0,0,0,0.1)',
+        position: 'relative'
       }}>
-        {/* Wallet Icon */}
-        <div style={{
-          backgroundColor: '#1a1a1a',
-          borderRadius: '15px',
-          padding: '15px',
-          width: '60px',
-          height: '60px',
-          margin: '0 auto 30px',
-          display: 'flex',
-          alignItems: 'center',
-          justifyContent: 'center'
-        }}>
-          <Wallet size={30} color="white" />
-        </div>
+        <WalletHeader chainName={HOLESKY_CONFIG.chainName} />
+        
+        <AccountSelector 
+          accounts={accounts}
+          activeAccount={activeAccount}
+          onSwitchAccount={switchAccount}
+          onShowCreateForm={() => setShowCreateModal(true)}
+          onShowImportForm={() => setShowImportModal(true)}
+        />
 
-        {/* Web Wallet Title */}
-        <h1 style={{
-          background: 'linear-gradient(135deg, #4facfe 0%, #00f2fe 100%)',
-          WebkitBackgroundClip: 'text',
-          WebkitTextFillColor: 'transparent',
-          backgroundClip: 'text',
-          fontSize: '48px',
-          fontWeight: 'bold',
-          margin: '0 0 20px 0',
-          letterSpacing: '-1px'
-        }}>
-          Web Wallet
-        </h1>
+        <BalanceDisplay 
+          balance={activeAccount?.balance || '0.0'}
+          isLoading={isLoading}
+          onRefresh={refreshBalance}
+        />
 
-        {/* Network Info */}
-        <p style={{
-          fontSize: '18px',
-          color: '#1a1a1a',
-          fontWeight: '600',
-          marginBottom: '40px'
-        }}>
-          <strong>Network:</strong> Holesky Testnet
-        </p>
+        <ActionButtons 
+          onSend={() => setShowSendModal(true)}
+          onReceive={() => setShowReceiveModal(true)}
+          onShowHistory={() => setShowHistoryModal(true)}
+          isLoading={isLoading}
+        />
 
-        {/* Create New Wallet Button */}
-        <button
-          onClick={handleCreateWallet}
-          disabled={isCreating}
-          style={{
-            background: 'linear-gradient(135deg, #667eea 0%, #764ba2 100%)',
-            border: 'none',
-            borderRadius: '25px',
-            padding: '18px 36px',
-            color: 'white',
-            fontSize: '18px',
-            fontWeight: '600',
-            cursor: 'pointer',
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'center',
-            gap: '12px',
-            width: '100%',
-            marginBottom: '40px',
-            boxShadow: '0 6px 20px rgba(0,0,0,0.15)',
-            transition: 'all 0.3s ease'
-          }}
-          onMouseOver={(e) => (e.target as HTMLElement).style.transform = 'translateY(-3px)'}
-          onMouseOut={(e) => (e.target as HTMLElement).style.transform = 'translateY(0)'}
-        >
-          <Wallet size={24} />
-          {isCreating ? 'Creating...' : 'Create New Wallet'}
-        </button>
-
-        {/* Import Section */}
-        <div style={{
-          textAlign: 'left',
-          marginBottom: '30px'
-        }}>
-          {/* Key Icon */}
+        {/* Account Address Display */}
+        <div style={{ padding: '0 20px 20px' }}>
           <div style={{
+            background: '#f9fafb',
+            border: '1px solid #e5e7eb',
+            borderRadius: '12px',
+            padding: '16px',
             display: 'flex',
             alignItems: 'center',
-            gap: '12px',
-            marginBottom: '20px'
+            justifyContent: 'space-between'
           }}>
-            <Key size={24} color="#1a1a1a" />
-            <h2 style={{
-              fontSize: '24px',
-              fontWeight: 'bold',
-              color: '#1a1a1a',
-              margin: 0
-            }}>
-              Import Existing Wallet
-            </h2>
+            <div>
+              <p style={{ fontSize: '12px', color: '#666', margin: '0 0 4px 0' }}>Your Address</p>
+              <p style={{ 
+                fontSize: '14px', 
+                fontFamily: 'monospace', 
+                margin: 0,
+                wordBreak: 'break-all'
+              }}>
+                {activeAccount?.address}
+              </p>
+            </div>
+            <button
+              onClick={copyAddress}
+              style={{
+                background: 'none',
+                border: 'none',
+                cursor: 'pointer',
+                color: '#666',
+                padding: '8px',
+                borderRadius: '6px'
+              }}
+            >
+              <Copy size={16} />
+            </button>
           </div>
-
-          {/* Private Key Input */}
-          <input
-            type="password"
-            placeholder="Enter your private key"
-            value={importPrivateKey}
-            onChange={(e) => setImportPrivateKey(e.target.value)}
-            style={{
-              width: '100%',
-              padding: '16px 20px',
-              borderRadius: '15px',
-              border: '2px solid #e1e5e9',
-              fontSize: '16px',
-              marginBottom: '20px',
-              outline: 'none',
-              backgroundColor: 'white',
-              boxSizing: 'border-box',
-              transition: 'border-color 0.3s ease'
-            }}
-            onFocus={(e) => e.target.style.borderColor = '#667eea'}
-            onBlur={(e) => e.target.style.borderColor = '#e1e5e9'}
-          />
         </div>
 
-        {/* Import Wallet Button */}
-        <button
-          onClick={handleImportWallet}
-          disabled={isImporting || !importPrivateKey.trim()}
-          style={{
-            background: 'linear-gradient(135deg, #4facfe 0%, #00f2fe 100%)',
-            border: 'none',
-            borderRadius: '25px',
-            padding: '16px 36px',
-            color: 'white',
-            fontSize: '18px',
-            fontWeight: '600',
-            cursor: importPrivateKey.trim() ? 'pointer' : 'not-allowed',
-            width: '100%',
-            boxShadow: '0 6px 20px rgba(0,0,0,0.15)',
-            transition: 'all 0.3s ease',
-            opacity: importPrivateKey.trim() ? 1 : 0.6
+        {/* All Modals */}
+        <CreateAccountModal 
+          show={showCreateModal}
+          onClose={() => setShowCreateModal(false)}
+          onSuccess={loadAccounts}
+        />
+        
+        <ImportAccountModal 
+          show={showImportModal}
+          onClose={() => setShowImportModal(false)}
+          onSuccess={loadAccounts}
+        />
+        
+        <SendModal 
+          show={showSendModal}
+          onClose={() => setShowSendModal(false)}
+          onSuccess={() => {
+            refreshBalance();
+            loadAccounts();
           }}
-          onMouseOver={(e) => {
-            if (importPrivateKey.trim()) {
-              (e.target as HTMLElement).style.transform = 'translateY(-2px)'
-            }
-          }}
-          onMouseOut={(e) => (e.target as HTMLElement).style.transform = 'translateY(0)'}
-        >
-          {isImporting ? 'Importing...' : 'Import Wallet'}
-        </button>
+          activeAccount={activeAccount}
+          provider={provider}
+        />
+        
+        <ReceiveModal 
+          show={showReceiveModal}
+          onClose={() => setShowReceiveModal(false)}
+          activeAccount={activeAccount}
+        />
+        
+        <TransactionHistoryModal 
+          show={showHistoryModal}
+          onClose={() => setShowHistoryModal(false)}
+          activeAccount={activeAccount}
+          provider={provider}
+          blockExplorerUrl={HOLESKY_CONFIG.blockExplorerUrls[0]}
+        />
       </div>
     </div>
   );
-}
+} 

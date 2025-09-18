@@ -166,12 +166,12 @@ async function getUserWallets(userId) {
 async function getWalletPrivateKey(walletId, userId) {
   const database = await connectToMongoDB();
   const wallet = await database.collection('walletAccounts').findOne({
-    _id: new ObjectId(walletId),
+    _id: new ObjectId(walletId),  // Convert to ObjectId
     userId: new ObjectId(userId)
   });
   
   return wallet?.privateKeyEncrypted || null;
-}
+} 
 
 async function setActiveWallet(walletId, userId) {
   const database = await connectToMongoDB();
@@ -184,31 +184,37 @@ async function setActiveWallet(walletId, userId) {
   
   // Activate selected wallet
   const result = await database.collection('walletAccounts').findOneAndUpdate(
-    { _id: new ObjectId(walletId), userId: new ObjectId(userId) },
+    { 
+      _id: new ObjectId(walletId),  // Convert string to ObjectId
+      userId: new ObjectId(userId) 
+    },
     { $set: { isActive: true } },
-    { returnDocument: 'after' }
+    { returnDocument: 'after' }  // Use returnDocument instead of returnOriginal
   );
   
-  if (!result.value) return null;
+  if (!result) {  // Check result directly, not result.value
+    console.log('Wallet not found with ID:', walletId, 'for user:', userId);
+    return null;
+  }
   
   return {
-    id: result.value._id.toString(),
-    account_name: result.value.accountName,
-    address: result.value.address,
-    is_active: result.value.isActive,
-    created_at: result.value.createdAt
+    id: result._id.toString(),  // Use result._id, not result.value._id
+    account_name: result.accountName,
+    address: result.address,
+    is_active: result.isActive,
+    created_at: result.createdAt
   };
-}
+} 
 
 async function deleteWallet(walletId, userId) {
   const database = await connectToMongoDB();
   const result = await database.collection('walletAccounts').findOneAndDelete({
-    _id: new ObjectId(walletId),
+    _id: new ObjectId(walletId),  // Convert to ObjectId
     userId: new ObjectId(userId)
   });
   
-  return result.value;
-}
+  return result; // Return result directly
+} 
 
 // Transaction operations
 async function saveTransaction(userId, walletAddress, hash, toAddress, fromAddress, value, timestamp, txType, blockNumber = null) {

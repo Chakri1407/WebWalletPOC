@@ -229,10 +229,18 @@ app.post('/api/wallets', authenticateToken, async (req, res) => {
 
 app.put('/api/wallets/:id/active', authenticateToken, async (req, res) => {
   try {
-    const walletId = parseInt(req.params.id);
+    const walletId = req.params.id;
+    console.log('Attempting to set active wallet:', walletId);
+    console.log('For user:', req.user.id);
+    
+    // First, let's check what wallets exist for this user
+    const userWallets = await db.getUserWallets(req.user.id);
+    console.log('User wallets:', userWallets.map(w => ({ id: w.id, name: w.account_name })));
+    
     const wallet = await db.setActiveWallet(walletId, req.user.id);
     
     if (!wallet) {
+      console.log('Wallet not found after setActiveWallet call');
       return res.status(404).json({ error: 'Wallet not found' });
     }
 
@@ -246,11 +254,11 @@ app.put('/api/wallets/:id/active', authenticateToken, async (req, res) => {
     console.error('Set active wallet error:', error);
     res.status(500).json({ error: 'Failed to set active wallet' });
   }
-});
+}); 
 
 app.delete('/api/wallets/:id', authenticateToken, async (req, res) => {
   try {
-    const walletId = parseInt(req.params.id);
+    const walletId = req.params.id;
     const wallet = await db.deleteWallet(walletId, req.user.id);
     
     if (!wallet) {
@@ -266,7 +274,7 @@ app.delete('/api/wallets/:id', authenticateToken, async (req, res) => {
 
 app.post('/api/wallets/:id/private-key', authenticateToken, async (req, res) => {
   try {
-    const walletId = parseInt(req.params.id);
+    const walletId = req.params.id;
     const { password } = req.body;
     
     if (!password) {
