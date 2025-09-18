@@ -44,7 +44,7 @@ export default function AuthPage() {
                 <h1 className="text-4xl font-bold gradient-text">Web Wallet</h1>
               </div>
               <p className="text-gray-600 text-lg">
-                {isLogin ? '✨ Welcome back! Please sign in to your account.' : '🚀 Create your account to get started with Web3.'}
+                {isLogin ? 'Welcome back! Please sign in to your account.' : 'Create your account to get started with Web3.'}
               </p>
             </div>
 
@@ -55,13 +55,15 @@ export default function AuthPage() {
                     Username
                   </label>
                   <div className="relative">
-                    <User className="absolute left-3 top-1/2 transform -translate-y-1/2 text-gray-400 w-5 h-5" />
+                    <div className="absolute left-3 top-1/2 transform -translate-y-1/2 w-6 h-6 bg-gradient-to-r from-blue-500 to-purple-600 rounded-lg flex items-center justify-center">
+                      <User className="text-white w-4 h-4" />
+                    </div>
                     <input
                       type="text"
                       value={username}
                       onChange={(e) => setUsername(e.target.value)}
-                      className="form-input pl-12"
-                      placeholder="👤 Enter your username"
+                      className="form-input pl-14"
+                      placeholder="Enter your username"
                       required={!isLogin}
                     />
                   </div>
@@ -73,13 +75,15 @@ export default function AuthPage() {
                   Email Address
                 </label>
                 <div className="relative">
-                  <Mail className="absolute left-3 top-1/2 transform -translate-y-1/2 text-gray-400 w-5 h-5" />
+                  <div className="absolute left-3 top-1/2 transform -translate-y-1/2 w-6 h-6 bg-gradient-to-r from-green-500 to-teal-600 rounded-lg flex items-center justify-center">
+                    <Mail className="text-white w-4 h-4" />
+                  </div>
                   <input
                     type="email"
                     value={email}
                     onChange={(e) => setEmail(e.target.value)}
-                    className="form-input pl-12"
-                    placeholder="📧 Enter your email"
+                    className="form-input pl-14"
+                    placeholder="Enter your email address"
                     required
                   />
                 </div>
@@ -90,13 +94,15 @@ export default function AuthPage() {
                   Password
                 </label>
                 <div className="relative">
-                  <Lock className="absolute left-3 top-1/2 transform -translate-y-1/2 text-gray-400 w-5 h-5" />
+                  <div className="absolute left-3 top-1/2 transform -translate-y-1/2 w-6 h-6 bg-gradient-to-r from-orange-500 to-red-600 rounded-lg flex items-center justify-center">
+                    <Lock className="text-white w-4 h-4" />
+                  </div>
                   <input
                     type="password"
                     value={password}
                     onChange={(e) => setPassword(e.target.value)}
-                    className="form-input pl-12"
-                    placeholder="🔒 Enter your password"
+                    className="form-input pl-14"
+                    placeholder="Enter your secure password"
                     required
                   />
                 </div>
@@ -108,22 +114,25 @@ export default function AuthPage() {
                 className="w-full btn-primary text-xl py-4 disabled:opacity-50"
               >
                 {loginMutation.isPending || registerMutation.isPending
-                  ? '⏳ Processing...'
+                  ? 'Processing...'
                   : isLogin
-                  ? '🔐 Sign In'
-                  : '✨ Create Account'
+                  ? 'Sign In'
+                  : 'Create Account'
                 }
               </button>
             </form>
 
             <div className="mt-6 text-center">
+              <p className="text-gray-600 text-sm mb-2">
+                {isLogin ? "New to Web Wallet?" : "Already joined us?"}
+              </p>
               <button
                 onClick={() => setIsLogin(!isLogin)}
-                className="text-blue-600 hover:text-blue-800 text-sm"
+                className="bg-gradient-to-r from-purple-600 to-blue-600 bg-clip-text text-transparent font-semibold text-sm hover:from-purple-700 hover:to-blue-700 transition-all duration-300 underline decoration-2 decoration-purple-300 hover:decoration-purple-500"
               >
-                {isLogin
-                  ? "Don't have an account? Sign up"
-                  : 'Already have an account? Sign in'
+                {isLogin 
+                  ? "Create your free account" 
+                  : "Sign in to your account"
                 }
               </button>
             </div>

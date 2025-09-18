@@ -28,6 +28,10 @@ localPort = 35491
 localPort = 43705
 externalPort = 80
 
+[[ports]]
+localPort = 45309
+externalPort = 3001
+
 [agent]
 expertMode = true
 integrations = ["javascript_auth:1.0.0"]

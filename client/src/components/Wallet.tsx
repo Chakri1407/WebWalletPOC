@@ -175,7 +175,7 @@ export default function Wallet() {
 
       <div className="mb-6 glass p-4 rounded-2xl">
         <p className="text-sm text-white font-semibold text-center">
-          <strong>🌐 Network:</strong> {HOLESKY_CONFIG.chainName} Testnet
+          <strong>Network:</strong> {HOLESKY_CONFIG.chainName} Testnet
         </p>
       </div>
 
@@ -187,7 +187,7 @@ export default function Wallet() {
             className="w-full btn-primary flex items-center justify-center gap-2 text-lg py-4 disabled:opacity-50"
           >
             <LucideWallet className="w-5 h-5" />
-            {isLoading ? 'Creating...' : '✨ Create New Wallet'}
+            {isLoading ? 'Creating...' : 'Create New Wallet'}
           </button>
 
           <div className="mt-6 pt-6 border-t border-gray-200">
@@ -199,7 +199,7 @@ export default function Wallet() {
             </h3>
             <input
               type="password"
-              placeholder="🔑 Enter your private key"
+              placeholder="Enter your private key"
               value={importPrivateKey}
               onChange={(e) => setImportPrivateKey(e.target.value)}
               className="form-input mb-4"
@@ -209,7 +209,7 @@ export default function Wallet() {
               disabled={isLoading}
               className="w-full btn-success text-lg py-4 disabled:opacity-50"
             >
-              {isLoading ? '⏳ Importing...' : '📥 Import Wallet'}
+              {isLoading ? 'Importing...' : 'Import Wallet'}
             </button>
           </div>
         </div>
@@ -218,7 +218,7 @@ export default function Wallet() {
           {/* Wallet Info */}
           <div className="glass p-6 rounded-2xl">
             <div className="flex items-center justify-between mb-3">
-              <span className="text-sm font-bold text-white">💳 Wallet Address:</span>
+              <span className="text-sm font-bold text-white">Wallet Address:</span>
               <button
                 onClick={copyAddress}
                 className="btn-secondary px-3 py-2 text-sm flex items-center gap-2"
@@ -233,13 +233,13 @@ export default function Wallet() {
             
             <div className="mt-4">
               <div className="flex items-center justify-between mb-2">
-                <span className="text-sm font-bold text-white">💰 Balance:</span>
+                <span className="text-sm font-bold text-white">Balance:</span>
                 <button
                   onClick={refreshBalance}
                   disabled={isLoading}
                   className="text-white/80 hover:text-white text-sm underline"
                 >
-                  🔄 Refresh
+                  Refresh
                 </button>
               </div>
               <p className="text-3xl font-black text-white bg-gradient-to-r from-yellow-400 via-pink-500 to-red-500 bg-clip-text text-transparent">
@@ -258,7 +258,7 @@ export default function Wallet() {
             </h3>
             <input
               type="text"
-              placeholder="🎯 Recipient address"
+              placeholder="Recipient address"
               value={sendToAddress}
               onChange={(e) => setSendToAddress(e.target.value)}
               className="form-input mb-4"
@@ -266,7 +266,7 @@ export default function Wallet() {
             <input
               type="number"
               step="0.001"
-              placeholder="💎 Amount (ETH)"
+              placeholder="Amount (ETH)"
               value={sendAmount}
               onChange={(e) => setSendAmount(e.target.value)}
               className="form-input mb-4"
@@ -276,7 +276,7 @@ export default function Wallet() {
               disabled={isLoading}
               className="w-full btn-secondary text-lg py-4 disabled:opacity-50"
             >
-              {isLoading ? '🚀 Sending...' : '💸 Send ETH'}
+              {isLoading ? 'Sending...' : 'Send ETH'}
             </button>
           </div>
 
@@ -289,7 +289,7 @@ export default function Wallet() {
               Receive ETH
             </h3>
             <p className="text-sm text-gray-600 mb-4 text-center">
-              💡 Share your address to receive ETH on Holesky testnet
+              Share your address to receive ETH on Holesky testnet
             </p>
             <div className="glass p-4 rounded-2xl">
               <p className="text-sm font-mono break-all text-white text-center">{wallet.address}</p>

@@ -16,14 +16,14 @@ export default function HomePage() {
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
           <div className="flex justify-between items-center py-4">
             <h1 className="text-2xl font-bold text-white">
-              👋 Welcome, <span className="gradient-text">{user?.username || user?.email}</span>
+              Welcome, <span className="gradient-text">{user?.username || user?.email}</span>
             </h1>
             <button
               onClick={handleLogout}
               className="btn-secondary flex items-center gap-2 px-4 py-2"
             >
               <LogOut className="w-4 h-4" />
-              🚪 Logout
+              Logout
             </button>
           </div>
         </div>
