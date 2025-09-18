@@ -6,7 +6,7 @@ const db = require('./database');
 
 async function startServer() {
   try {
-    // Initialize database
+    // Initialize MongoDB database
     await db.initializeDatabase();
     console.log('Database initialized successfully');
 
@@ -14,7 +14,7 @@ async function startServer() {
     const PORT = process.env.PORT || 3001;
     app.listen(PORT, '0.0.0.0', () => {
       console.log(`🚀 API server running on port ${PORT}`);
-      console.log(`📊 Database connected to: ${process.env.DATABASE_URL ? 'PostgreSQL' : 'Default DB'}`);
+      console.log(`🍃 Database connected to: ${process.env.MONGODB_URI ? 'MongoDB' : 'Local MongoDB'}`);
     });
   } catch (error) {
     console.error('❌ Failed to start server:', error);
@@ -26,8 +26,8 @@ async function startServer() {
 process.on('SIGINT', async () => {
   console.log('\n🛑 Shutting down server...');
   try {
-    await db.pool.end();
-    console.log('Database connection closed');
+    await db.closeConnection();
+    console.log('MongoDB connection closed');
     process.exit(0);
   } catch (error) {
     console.error('Error during shutdown:', error);
@@ -38,8 +38,8 @@ process.on('SIGINT', async () => {
 process.on('SIGTERM', async () => {
   console.log('\n🛑 SIGTERM received, shutting down server...');
   try {
-    await db.pool.end();
-    console.log('Database connection closed');
+    await db.closeConnection();
+    console.log('MongoDB connection closed');
     process.exit(0);
   } catch (error) {
     console.error('Error during shutdown:', error);
