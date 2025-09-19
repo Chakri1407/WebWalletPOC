@@ -21,10 +21,11 @@ interface SendModalProps {
 export default function SendModal({ show, onClose, onSuccess, activeAccount, provider }: SendModalProps) {
   const [address, setAddress] = useState('');
   const [amount, setAmount] = useState('');
+  const [password, setPassword] = useState('');
   const [isLoading, setIsLoading] = useState(false);
 
   const handleSend = async () => {
-    if (!activeAccount || !provider || !address || !amount) {
+    if (!activeAccount || !provider || !address || !amount || !password) {
       alert('Please fill in all fields');
       return;
     }
@@ -33,9 +34,6 @@ export default function SendModal({ show, onClose, onSuccess, activeAccount, pro
       alert('Invalid recipient address');
       return;
     }
-
-    const password = prompt('Enter your account password to send transaction:');
-    if (!password) return;
 
     try {
       setIsLoading(true);
@@ -55,6 +53,7 @@ export default function SendModal({ show, onClose, onSuccess, activeAccount, pro
       // Reset form
       setAddress('');
       setAmount('');
+      setPassword('');
       onSuccess();
       onClose();
       
@@ -83,6 +82,13 @@ export default function SendModal({ show, onClose, onSuccess, activeAccount, pro
     } finally {
       setIsLoading(false);
     }
+  };
+
+  const handleClose = () => {
+    onClose();
+    setAddress('');
+    setAmount('');
+    setPassword('');
   };
 
   if (!show) return null;
@@ -138,29 +144,44 @@ export default function SendModal({ show, onClose, onSuccess, activeAccount, pro
             border: '2px solid #e5e7eb',
             borderRadius: '8px',
             fontSize: '16px',
+            marginBottom: '16px',
+            boxSizing: 'border-box'
+          }}
+        />
+        <input
+          type="password"
+          placeholder="Account password"
+          value={password}
+          onChange={(e) => setPassword(e.target.value)}
+          style={{
+            width: '100%',
+            padding: '12px 16px',
+            border: '2px solid #e5e7eb',
+            borderRadius: '8px',
+            fontSize: '16px',
             marginBottom: '20px',
             boxSizing: 'border-box'
           }}
         />
         <div style={{
-          background: '#fef3c7',
-          border: '1px solid #f59e0b',
+          background: '#fee2e2',
+          border: '1px solid #fca5a5',
           borderRadius: '8px',
           padding: '12px',
           marginBottom: '20px'
         }}>
-          <p style={{ fontSize: '12px', color: '#92400e', margin: 0 }}>
-            ⚠️ You will be prompted for your account password to confirm this transaction.
+          <p style={{ fontSize: '12px', color: '#991b1b', margin: 0 }}>
+            🔐 Your password is required to securely sign this transaction.
           </p>
         </div>
         <div style={{ display: 'flex', gap: '12px' }}>
           <button
             onClick={handleSend}
-            disabled={isLoading || !address || !amount}
+            disabled={isLoading || !address || !amount || !password}
             style={{
               flex: 1,
               padding: '12px',
-              background: isLoading || !address || !amount 
+              background: isLoading || !address || !amount || !password
                 ? '#9ca3af' 
                 : 'linear-gradient(135deg, #667eea 0%, #764ba2 100%)',
               border: 'none',
@@ -168,17 +189,13 @@ export default function SendModal({ show, onClose, onSuccess, activeAccount, pro
               color: 'white',
               fontSize: '16px',
               fontWeight: '600',
-              cursor: isLoading || !address || !amount ? 'not-allowed' : 'pointer'
+              cursor: isLoading || !address || !amount || !password ? 'not-allowed' : 'pointer'
             }}
           >
-            {isLoading ? 'Sending...' : 'Send'}
+            {isLoading ? 'Sending...' : 'Send Transaction'}
           </button>
           <button
-            onClick={() => {
-              onClose();
-              setAddress('');
-              setAmount('');
-            }}
+            onClick={handleClose}
             style={{
               flex: 1,
               padding: '12px',
@@ -197,4 +214,4 @@ export default function SendModal({ show, onClose, onSuccess, activeAccount, pro
       </div>
     </div>
   );
-}
+} 

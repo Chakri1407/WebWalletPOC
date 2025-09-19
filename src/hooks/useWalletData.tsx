@@ -22,6 +22,7 @@ export const useWalletData = () => {
   const [accounts, setAccounts] = useState<Account[]>([]);
   const [activeAccount, setActiveAccount] = useState<Account | null>(null);
   const [isLoading, setIsLoading] = useState(false);
+  const [isInitialLoading, setIsInitialLoading] = useState(true); // Add this
   const [provider, setProvider] = useState<ethers.JsonRpcProvider | null>(null);
 
   // Initialize provider
@@ -71,6 +72,7 @@ export const useWalletData = () => {
       alert('Failed to load accounts: ' + (error instanceof Error ? error.message : 'Unknown error'));
     } finally {
       setIsLoading(false);
+      setIsInitialLoading(false); // Add this
     }
   };
 
@@ -130,6 +132,7 @@ export const useWalletData = () => {
     accounts,
     activeAccount,
     isLoading,
+    isInitialLoading, 
     provider,
     loadAccounts,
     switchAccount,

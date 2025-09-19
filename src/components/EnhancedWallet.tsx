@@ -16,6 +16,7 @@ export default function EnhancedWallet() {
     accounts,
     activeAccount,
     isLoading,
+    isInitialLoading,
     provider,
     loadAccounts,
     switchAccount,
@@ -36,9 +37,41 @@ export default function EnhancedWallet() {
       alert('Address copied to clipboard!');
     }
   };
+  // Show loading spinner while initially loading
+  if (isInitialLoading) {
+    return (
+      <div style={{ 
+        minHeight: '100vh',
+        background: 'linear-gradient(135deg, #667eea 0%, #764ba2 100%)',
+        display: 'flex',
+        alignItems: 'center',
+        justifyContent: 'center',
+        padding: '20px'
+      }}>
+        <div style={{
+          background: 'white',
+          borderRadius: '20px',
+          padding: '40px',
+          textAlign: 'center',
+          maxWidth: '400px',
+          width: '100%'
+        }}>
+          <div style={{
+            width: '50px',
+            height: '50px',
+            border: '4px solid #f3f4f6',
+            borderTop: '4px solid #667eea',
+            borderRadius: '50%',
+            animation: 'spin 1s linear infinite',
+            margin: '0 auto 20px'
+          }}></div>
+          <p style={{ color: '#666', fontSize: '16px' }}>Loading your wallet...</p>
+        </div>
+      </div>
+    );
+  } 
 
-  // Handle the first-time user flow
-  if (!activeAccount && accounts.length === 0) {
+  if (!isInitialLoading && !activeAccount && accounts.length === 0) {
     return (
       <div style={{ 
         minHeight: '100vh',
@@ -110,7 +143,7 @@ export default function EnhancedWallet() {
         />
       </div>
     );
-  }
+  } 
 
   // Main wallet interface
   return (
