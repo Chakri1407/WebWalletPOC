@@ -1,5 +1,5 @@
 import { useState, useEffect } from 'react';
-import { X, Copy } from 'lucide-react';
+import { X, Copy, Check } from 'lucide-react';
 import { QRGenerator } from '../../lib/qr-generator';
 
 interface Account {
@@ -17,6 +17,7 @@ interface ReceiveModalProps {
 }
 
 export default function ReceiveModal({ show, onClose, activeAccount }: ReceiveModalProps) {
+  const [copied, setCopied] = useState(false);
   const [qrCodeUrl, setQrCodeUrl] = useState('');
   const [isLoading, setIsLoading] = useState(false);
 
@@ -40,10 +41,31 @@ export default function ReceiveModal({ show, onClose, activeAccount }: ReceiveMo
     }
   };
 
-  const copyAddress = () => {
-    if (activeAccount) {
-      navigator.clipboard.writeText(activeAccount.address);
-      alert('Address copied to clipboard!');
+  const copyAddress = async () => {
+    if (!activeAccount?.address) return;
+    
+    try {
+      await navigator.clipboard.writeText(activeAccount.address);
+      setCopied(true);
+      
+      // Reset copied state after 2 seconds
+      setTimeout(() => {
+        setCopied(false);
+      }, 2000);
+    } catch (error) {
+      console.error('Failed to copy address:', error);
+      // Fallback for older browsers
+      const textArea = document.createElement('textarea');
+      textArea.value = activeAccount.address;
+      document.body.appendChild(textArea);
+      textArea.select();
+      document.execCommand('copy');
+      document.body.removeChild(textArea);
+      
+      setCopied(true);
+      setTimeout(() => {
+        setCopied(false);
+      }, 2000);
     }
   };
 
@@ -87,6 +109,10 @@ export default function ReceiveModal({ show, onClose, activeAccount }: ReceiveMo
           </button>
         </div>
         
+        <p style={{ color: '#666', marginBottom: '20px', fontSize: '14px' }}>
+          Share this address or QR code to receive ETH on Holesky Testnet
+        </p>
+
         {activeAccount && (
           <>
             <div style={{
@@ -102,29 +128,31 @@ export default function ReceiveModal({ show, onClose, activeAccount }: ReceiveMo
                 fontFamily: 'monospace', 
                 wordBreak: 'break-all',
                 margin: '0 0 12px 0',
-                color: '#333'
+                color: '#333',
+                lineHeight: '1.4'
               }}>
                 {activeAccount.address}
               </p>
               <button
                 onClick={copyAddress}
                 style={{
-                  background: 'linear-gradient(135deg, #667eea 0%, #764ba2 100%)',
+                  background: copied ? '#dcfce7' : 'linear-gradient(135deg, #667eea 0%, #764ba2 100%)',
                   border: 'none',
                   borderRadius: '8px',
                   padding: '8px 16px',
-                  color: 'white',
+                  color: copied ? '#166534' : 'white',
                   fontSize: '14px',
                   fontWeight: '600',
                   cursor: 'pointer',
                   display: 'flex',
                   alignItems: 'center',
                   gap: '6px',
-                  margin: '0 auto'
+                  margin: '0 auto',
+                  transition: 'all 0.2s ease'
                 }}
               >
-                <Copy size={16} />
-                Copy Address
+                {copied ? <Check size={16} /> : <Copy size={16} />}
+                {copied ? 'Copied!' : 'Copy Address'}
               </button>
             </div>
 
@@ -165,7 +193,7 @@ export default function ReceiveModal({ show, onClose, activeAccount }: ReceiveMo
             </div>
           </>
         )}
-        
+
         <button
           onClick={onClose}
           style={{

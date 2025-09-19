@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Copy } from 'lucide-react';
+import { Copy, Check } from 'lucide-react';
 import { useWalletData } from '../hooks/useWalletData';
 import WalletHeader from './WalletHeader';
 import AccountSelector from './AccountSelector';
@@ -30,11 +30,33 @@ export default function EnhancedWallet() {
   const [showSendModal, setShowSendModal] = useState(false);
   const [showReceiveModal, setShowReceiveModal] = useState(false);
   const [showHistoryModal, setShowHistoryModal] = useState(false);
+  const [addressCopied, setAddressCopied] = useState(false);
 
-  const copyAddress = () => {
-    if (activeAccount) {
-      navigator.clipboard.writeText(activeAccount.address);
-      alert('Address copied to clipboard!');
+  const copyAddress = async () => {
+    if (!activeAccount?.address) return;
+    
+    try {
+      await navigator.clipboard.writeText(activeAccount.address);
+      setAddressCopied(true);
+      
+      // Reset copied state after 2 seconds
+      setTimeout(() => {
+        setAddressCopied(false);
+      }, 2000);
+    } catch (error) {
+      console.error('Failed to copy address:', error);
+      // Fallback for older browsers
+      const textArea = document.createElement('textarea');
+      textArea.value = activeAccount.address;
+      document.body.appendChild(textArea);
+      textArea.select();
+      document.execCommand('copy');
+      document.body.removeChild(textArea);
+      
+      setAddressCopied(true);
+      setTimeout(() => {
+        setAddressCopied(false);
+      }, 2000);
     }
   };
 
@@ -209,15 +231,19 @@ export default function EnhancedWallet() {
             <button
               onClick={copyAddress}
               style={{
-                background: 'none',
+                background: addressCopied ? '#dcfce7' : 'none',
                 border: 'none',
                 cursor: 'pointer',
-                color: '#666',
+                color: addressCopied ? '#166534' : '#666',
                 padding: '8px',
-                borderRadius: '6px'
+                borderRadius: '6px',
+                display: 'flex',
+                alignItems: 'center',
+                transition: 'all 0.2s ease'
               }}
+              title={addressCopied ? 'Copied!' : 'Copy address'}
             >
-              <Copy size={16} />
+              {addressCopied ? <Check size={16} /> : <Copy size={16} />}
             </button>
           </div>
         </div>
@@ -226,13 +252,21 @@ export default function EnhancedWallet() {
         <CreateAccountModal 
           show={showCreateModal}
           onClose={() => setShowCreateModal(false)}
-          onSuccess={loadAccounts}
+          onSuccess={() => {
+            loadAccounts();
+            // Refresh balance after creating new account
+            setTimeout(refreshBalance, 500);
+          }}
         />
         
         <ImportAccountModal 
           show={showImportModal}
           onClose={() => setShowImportModal(false)}
-          onSuccess={loadAccounts}
+          onSuccess={() => {
+            loadAccounts();
+            // Refresh balance after importing account
+            setTimeout(refreshBalance, 500);
+          }}
         />
         
         <SendModal 

@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useCallback, useRef } from 'react';
 import { ethers } from 'ethers';
 import ApiService, { WalletAccount } from '../lib/api';
 
@@ -22,13 +22,35 @@ export const useWalletData = () => {
   const [accounts, setAccounts] = useState<Account[]>([]);
   const [activeAccount, setActiveAccount] = useState<Account | null>(null);
   const [isLoading, setIsLoading] = useState(false);
-  const [isInitialLoading, setIsInitialLoading] = useState(true); // Add this
+  const [isInitialLoading, setIsInitialLoading] = useState(true);
   const [provider, setProvider] = useState<ethers.JsonRpcProvider | null>(null);
+  
+  // Use refs to prevent unnecessary re-renders
+  const loadingTimeoutRef = useRef<NodeJS.Timeout | null>(null);
+  const balanceUpdateIntervalRef = useRef<NodeJS.Timeout | null>(null);
 
-  // Initialize provider
+  // Initialize provider with error handling
   useEffect(() => {
-    const rpcProvider = new ethers.JsonRpcProvider(HOLESKY_CONFIG.rpcUrls[0]);
-    setProvider(rpcProvider);
+    const initProvider = async () => {
+      try {
+        const rpcProvider = new ethers.JsonRpcProvider(HOLESKY_CONFIG.rpcUrls[0]);
+        // Test the connection
+        await rpcProvider.getNetwork();
+        setProvider(rpcProvider);
+      } catch (error) {
+        console.error('Failed to connect to RPC provider:', error);
+        // Fallback to backup RPC if available
+        try {
+          const fallbackProvider = new ethers.JsonRpcProvider('https://holesky.infura.io/v3/YOUR_INFURA_KEY');
+          setProvider(fallbackProvider);
+        } catch (fallbackError) {
+          console.error('Fallback provider also failed:', fallbackError);
+          setProvider(new ethers.JsonRpcProvider(HOLESKY_CONFIG.rpcUrls[0])); // Use original anyway
+        }
+      }
+    };
+
+    initProvider();
   }, []);
 
   // Load accounts when provider becomes available
@@ -38,45 +60,89 @@ export const useWalletData = () => {
     }
   }, [provider]);
 
-  const loadAccounts = async () => {
+  // Optimized balance fetching with batching
+  const fetchBalances = useCallback(async (accountsToUpdate: WalletAccount[]) => {
+    if (!provider || accountsToUpdate.length === 0) return [];
+
+    try {
+      // Batch balance requests for better performance
+      const balancePromises = accountsToUpdate.map(async (wallet) => {
+        try {
+          const balanceWei = await provider.getBalance(wallet.address);
+          const balance = ethers.formatEther(balanceWei);
+          return { ...wallet, balance };
+        } catch (error) {
+          console.warn(`Failed to fetch balance for ${wallet.address}:`, error);
+          return { ...wallet, balance: '0.0' };
+        }
+      });
+
+      const results = await Promise.allSettled(balancePromises);
+      return results.map((result, index) => 
+        result.status === 'fulfilled' 
+          ? result.value 
+          : { ...accountsToUpdate[index], balance: '0.0' }
+      );
+    } catch (error) {
+      console.error('Error in batch balance fetch:', error);
+      return accountsToUpdate.map(wallet => ({ ...wallet, balance: '0.0' }));
+    }
+  }, [provider]);
+
+  const loadAccounts = useCallback(async () => {
     try {
       setIsLoading(true);
+      
+      // Clear any existing timeout
+      if (loadingTimeoutRef.current) {
+        clearTimeout(loadingTimeoutRef.current);
+      }
+
       const walletsData = await ApiService.getWallets();
       
-      const accountsData: Account[] = [];
-      for (const wallet of walletsData) {
-        let balance = '0.0';
-        try {
-          if (provider) {
-            const balanceWei = await provider.getBalance(wallet.address);
-            balance = ethers.formatEther(balanceWei);
-          }
-        } catch (error) {
-          console.error('Error fetching balance for', wallet.address, error);
-        }
-        
-        accountsData.push({
-          id: wallet.id,
-          name: wallet.accountName,
-          address: wallet.address,
-          balance,
-          isActive: wallet.isActive
-        });
+      if (walletsData.length === 0) {
+        setAccounts([]);
+        setActiveAccount(null);
+        setIsInitialLoading(false);
+        return;
       }
-      
-      setAccounts(accountsData);
-      const active = accountsData.find(acc => acc.isActive);
-      setActiveAccount(active || accountsData[0] || null);
+
+      // First, set accounts without balances for immediate UI update
+      const accountsWithoutBalance: Account[] = walletsData.map(wallet => ({
+        id: wallet.id,
+        name: wallet.accountName,
+        address: wallet.address,
+        balance: '0.0', // Will be updated
+        isActive: wallet.isActive
+      }));
+
+      setAccounts(accountsWithoutBalance);
+      const active = accountsWithoutBalance.find(acc => acc.isActive) || accountsWithoutBalance[0];
+      setActiveAccount(active);
+
+      // Then fetch balances in the background
+      const accountsWithBalance = await fetchBalances(walletsData);
+      const formattedAccounts: Account[] = accountsWithBalance.map(wallet => ({
+        id: wallet.id,
+        name: wallet.accountName,
+        address: wallet.address,
+        balance: wallet.balance || '0.0',
+        isActive: wallet.isActive
+      }));
+
+      setAccounts(formattedAccounts);
+      const updatedActive = formattedAccounts.find(acc => acc.isActive) || formattedAccounts[0];
+      setActiveAccount(updatedActive);
+
     } catch (error) {
       console.error('Error loading accounts:', error);
-      alert('Failed to load accounts: ' + (error instanceof Error ? error.message : 'Unknown error'));
     } finally {
       setIsLoading(false);
-      setIsInitialLoading(false); // Add this
+      setIsInitialLoading(false);
     }
-  };
+  }, [fetchBalances]);
 
-  const switchAccount = async (account: Account) => {
+  const switchAccount = useCallback(async (account: Account) => {
     try {
       setIsLoading(true);
       await ApiService.setActiveWallet(account.id);
@@ -87,7 +153,7 @@ export const useWalletData = () => {
         isActive: acc.id === account.id 
       })));
       
-      // Refresh balance
+      // Refresh balance for the new active account
       if (provider) {
         try {
           const balanceWei = await provider.getBalance(account.address);
@@ -103,13 +169,12 @@ export const useWalletData = () => {
       }
     } catch (error) {
       console.error('Error switching account:', error);
-      alert('Failed to switch account. Please try again.');
     } finally {
       setIsLoading(false);
     }
-  };
+  }, [provider]);
 
-  const refreshBalance = async () => {
+  const refreshBalance = useCallback(async () => {
     if (!activeAccount || !provider) return;
     
     try {
@@ -126,13 +191,48 @@ export const useWalletData = () => {
     } finally {
       setIsLoading(false);
     }
-  };
+  }, [activeAccount, provider]);
+
+  // Auto-refresh balances every 30 seconds for active account
+  useEffect(() => {
+    if (!activeAccount || !provider) return;
+
+    const startAutoRefresh = () => {
+      if (balanceUpdateIntervalRef.current) {
+        clearInterval(balanceUpdateIntervalRef.current);
+      }
+
+      balanceUpdateIntervalRef.current = setInterval(() => {
+        refreshBalance();
+      }, 30000); // 30 seconds
+    };
+
+    startAutoRefresh();
+
+    return () => {
+      if (balanceUpdateIntervalRef.current) {
+        clearInterval(balanceUpdateIntervalRef.current);
+      }
+    };
+  }, [activeAccount, provider, refreshBalance]);
+
+  // Cleanup on unmount
+  useEffect(() => {
+    return () => {
+      if (loadingTimeoutRef.current) {
+        clearTimeout(loadingTimeoutRef.current);
+      }
+      if (balanceUpdateIntervalRef.current) {
+        clearInterval(balanceUpdateIntervalRef.current);
+      }
+    };
+  }, []);
 
   return {
     accounts,
     activeAccount,
     isLoading,
-    isInitialLoading, 
+    isInitialLoading,
     provider,
     loadAccounts,
     switchAccount,
