@@ -1,4 +1,4 @@
-// Simplified API service - no lock/unlock mechanism
+// Client-side API service with ERC20 token support
 const API_BASE_URL = '/api';
 
 interface User {
@@ -18,6 +18,16 @@ interface WalletAccount {
   address: string;
   isActive: boolean;
   createdAt: string;
+}
+
+interface Token {
+  id: string;
+  contractAddress: string;
+  symbol: string;
+  name: string;
+  decimals: number;
+  balance?: string;
+  isVisible: boolean;
 }
 
 interface TransactionRecord {
@@ -94,7 +104,7 @@ class ApiService {
     localStorage.removeItem('auth_token');
   }
 
-  // Wallet operations - simplified
+  // Wallet operations
   static async getWallets(): Promise<WalletAccount[]> {
     const response = await fetch(`${API_BASE_URL}/wallets`, {
       headers: this.getAuthHeaders()
@@ -143,6 +153,56 @@ class ApiService {
 
     const result = await this.handleResponse<{ privateKey: string }>(response);
     return result.privateKey;
+  }
+
+  // Token operations
+  static async getTokens(walletId: string): Promise<Token[]> {
+    const response = await fetch(`${API_BASE_URL}/tokens/${walletId}`, {
+      headers: this.getAuthHeaders()
+    });
+
+    return this.handleResponse<Token[]>(response);
+  }
+
+  static async addToken(
+    walletId: string,
+    contractAddress: string,
+    symbol: string,
+    name: string,
+    decimals: number
+  ): Promise<Token> {
+    const response = await fetch(`${API_BASE_URL}/tokens`, {
+      method: 'POST',
+      headers: this.getAuthHeaders(),
+      body: JSON.stringify({
+        walletId,
+        contractAddress,
+        symbol,
+        name,
+        decimals
+      })
+    });
+
+    return this.handleResponse<Token>(response);
+  }
+
+  static async updateTokenVisibility(tokenId: string, isVisible: boolean): Promise<void> {
+    const response = await fetch(`${API_BASE_URL}/tokens/${tokenId}/visibility`, {
+      method: 'PUT',
+      headers: this.getAuthHeaders(),
+      body: JSON.stringify({ isVisible })
+    });
+
+    await this.handleResponse<{ message: string }>(response);
+  }
+
+  static async removeToken(tokenId: string): Promise<void> {
+    const response = await fetch(`${API_BASE_URL}/tokens/${tokenId}`, {
+      method: 'DELETE',
+      headers: this.getAuthHeaders()
+    });
+
+    await this.handleResponse<{ message: string }>(response);
   }
 
   // Transaction operations
@@ -210,4 +270,4 @@ class ApiService {
 }
 
 export default ApiService;
-export type { User, WalletAccount, TransactionRecord, LoginResponse }; 
+export type { User, WalletAccount, Token, TransactionRecord, LoginResponse }; 

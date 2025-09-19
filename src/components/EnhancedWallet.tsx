@@ -5,11 +5,25 @@ import WalletHeader from './WalletHeader';
 import AccountSelector from './AccountSelector';
 import BalanceDisplay from './BalanceDisplay';
 import ActionButtons from './ActionButtons';
+import TokenList from './TokenList';
 import CreateAccountModal from './modals/CreateAccountModal';
 import ImportAccountModal from './modals/ImportAccountModal';
 import SendModal from './modals/SendModal';
 import ReceiveModal from './modals/ReceiveModal';
 import TransactionHistoryModal from './modals/TransactionHistoryModal';
+import TokenManagerModal from './modals/TokenManagerModal';
+import SendTokenModal from './modals/SendTokenModal';
+import TokenReceiveModal from './modals/TokenReceiveModal';
+
+interface Token {
+  id: string;
+  contractAddress: string;
+  symbol: string;
+  name: string;
+  decimals: number;
+  balance: string;
+  isVisible: boolean;
+}
 
 export default function EnhancedWallet() {
   const {
@@ -30,7 +44,12 @@ export default function EnhancedWallet() {
   const [showSendModal, setShowSendModal] = useState(false);
   const [showReceiveModal, setShowReceiveModal] = useState(false);
   const [showHistoryModal, setShowHistoryModal] = useState(false);
+  const [showTokenManagerModal, setShowTokenManagerModal] = useState(false);
+  const [showSendTokenModal, setShowSendTokenModal] = useState(false);
+  const [showTokenReceiveModal, setShowTokenReceiveModal] = useState(false);
   const [addressCopied, setAddressCopied] = useState(false);
+  const [selectedToken, setSelectedToken] = useState<Token | null>(null);
+  const [tokenRefreshTrigger, setTokenRefreshTrigger] = useState(0);
 
   const copyAddress = async () => {
     if (!activeAccount?.address) return;
@@ -58,6 +77,27 @@ export default function EnhancedWallet() {
         setAddressCopied(false);
       }, 2000);
     }
+  };
+
+  const handleSendToken = (token: Token) => {
+    setSelectedToken(token);
+    setShowSendTokenModal(true);
+  };
+
+  const handleReceiveToken = (token: Token) => {
+    setSelectedToken(token);
+    setShowTokenReceiveModal(true);
+  };
+
+  const handleTokenAdded = () => {
+    // Refresh token list
+    setTokenRefreshTrigger(prev => prev + 1);
+  };
+
+  const handleTokenTransactionSuccess = () => {
+    // Refresh both ETH balance and token balances
+    refreshBalance();
+    setTokenRefreshTrigger(prev => prev + 1);
   };
 
   // Show loading spinner while initially loading
@@ -206,6 +246,16 @@ export default function EnhancedWallet() {
           isLoading={isLoading}
         />
 
+        {/* Token List */}
+        <TokenList 
+          activeAccount={activeAccount}
+          provider={provider}
+          onSendToken={handleSendToken}
+          onReceiveToken={handleReceiveToken}
+          onManageTokens={() => setShowTokenManagerModal(true)}
+          refreshTrigger={tokenRefreshTrigger}
+        />
+
         {/* Account Address Display */}
         <div style={{ padding: '0 20px 20px' }}>
           <div style={{
@@ -254,7 +304,6 @@ export default function EnhancedWallet() {
           onClose={() => setShowCreateModal(false)}
           onSuccess={() => {
             loadAccounts();
-            // Refresh balance after creating new account
             setTimeout(refreshBalance, 500);
           }}
         />
@@ -264,7 +313,6 @@ export default function EnhancedWallet() {
           onClose={() => setShowImportModal(false)}
           onSuccess={() => {
             loadAccounts();
-            // Refresh balance after importing account
             setTimeout(refreshBalance, 500);
           }}
         />
@@ -282,7 +330,10 @@ export default function EnhancedWallet() {
         
         <ReceiveModal 
           show={showReceiveModal}
-          onClose={() => setShowReceiveModal(false)}
+          onClose={() => {
+            setShowReceiveModal(false);
+            setSelectedToken(null);
+          }}
           activeAccount={activeAccount}
         />
         
@@ -292,6 +343,36 @@ export default function EnhancedWallet() {
           activeAccount={activeAccount}
           provider={provider}
           blockExplorerUrl={HOLESKY_CONFIG.blockExplorerUrls[0]}
+        />
+
+        <TokenManagerModal 
+          show={showTokenManagerModal}
+          onClose={() => setShowTokenManagerModal(false)}
+          onTokenAdded={handleTokenAdded}
+          activeAccount={activeAccount}
+          provider={provider}
+        />
+
+        <TokenReceiveModal 
+          show={showTokenReceiveModal}
+          onClose={() => {
+            setShowTokenReceiveModal(false);
+            setSelectedToken(null);
+          }}
+          activeAccount={activeAccount}
+          token={selectedToken}
+        />
+
+        <SendTokenModal 
+          show={showSendTokenModal}
+          onClose={() => {
+            setShowSendTokenModal(false);
+            setSelectedToken(null);
+          }}
+          onSuccess={handleTokenTransactionSuccess}
+          activeAccount={activeAccount}
+          provider={provider}
+          token={selectedToken}
         />
       </div>
     </div>

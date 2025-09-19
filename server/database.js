@@ -1,4 +1,4 @@
-// MongoDB database operations for Web3 Wallet with master password support
+// MongoDB database operations with ERC20 token support
 const { MongoClient, ObjectId } = require('mongodb');
 const bcrypt = require('bcrypt');
 
@@ -41,6 +41,17 @@ async function initializeDatabase() {
       console.log('Created walletAccounts collection');
     }
     
+    if (!collectionNames.includes('tokens')) {
+      await database.createCollection('tokens');
+      await database.collection('tokens').createIndex({ userId: 1 });
+      await database.collection('tokens').createIndex({ walletId: 1 });
+      await database.collection('tokens').createIndex({ 
+        walletId: 1, 
+        contractAddress: 1 
+      }, { unique: true });
+      console.log('Created tokens collection');
+    }
+    
     if (!collectionNames.includes('transactions')) {
       await database.createCollection('transactions');
       await database.collection('transactions').createIndex({ hash: 1 }, { unique: true });
@@ -56,7 +67,7 @@ async function initializeDatabase() {
   }
 }
 
-// User operations
+// User operations (unchanged)
 async function createUser(email, username, password) {
   const database = await connectToMongoDB();
   const saltRounds = 12;
@@ -116,7 +127,7 @@ async function findUserById(userId) {
   };
 }
 
-// Wallet operations
+// Wallet operations (unchanged)
 async function createWallet(userId, accountName, address, privateKeyEncrypted) {
   const database = await connectToMongoDB();
   
@@ -163,10 +174,10 @@ async function getUserWallets(userId) {
   }));
 }
 
-// New function to get the first wallet for password verification
-async function getFirstUserWallet(userId) {
+async function getWalletById(walletId, userId) {
   const database = await connectToMongoDB();
   const wallet = await database.collection('walletAccounts').findOne({
+    _id: new ObjectId(walletId),
     userId: new ObjectId(userId)
   });
   
@@ -174,9 +185,10 @@ async function getFirstUserWallet(userId) {
   
   return {
     id: wallet._id.toString(),
-    privateKeyEncrypted: wallet.privateKeyEncrypted,
-    accountName: wallet.accountName,
-    address: wallet.address
+    account_name: wallet.accountName,
+    address: wallet.address,
+    is_active: wallet.isActive,
+    created_at: wallet.createdAt
   };
 }
 
@@ -210,7 +222,6 @@ async function setActiveWallet(walletId, userId) {
   );
   
   if (!result) {
-    console.log('Wallet not found with ID:', walletId, 'for user:', userId);
     return null;
   }
   
@@ -225,15 +236,105 @@ async function setActiveWallet(walletId, userId) {
 
 async function deleteWallet(walletId, userId) {
   const database = await connectToMongoDB();
+  
+  // Also delete associated tokens
+  await database.collection('tokens').deleteMany({
+    walletId: new ObjectId(walletId),
+    userId: new ObjectId(userId)
+  });
+  
   const result = await database.collection('walletAccounts').findOneAndDelete({
     _id: new ObjectId(walletId),
     userId: new ObjectId(userId)
   });
   
   return result;
-} 
+}
 
-// Transaction operations
+// Token operations - NEW
+async function addToken(userId, walletId, contractAddress, symbol, name, decimals) {
+  const database = await connectToMongoDB();
+  
+  // Check if token already exists for this wallet
+  const existingToken = await database.collection('tokens').findOne({
+    walletId: new ObjectId(walletId),
+    contractAddress: contractAddress.toLowerCase()
+  });
+  
+  if (existingToken) {
+    throw new Error('Token already exists for this wallet');
+  }
+  
+  const token = {
+    userId: new ObjectId(userId),
+    walletId: new ObjectId(walletId),
+    contractAddress: contractAddress.toLowerCase(),
+    symbol,
+    name,
+    decimals,
+    isVisible: true,
+    createdAt: new Date()
+  };
+  
+  const result = await database.collection('tokens').insertOne(token);
+  
+  return {
+    id: result.insertedId.toString(),
+    contract_address: token.contractAddress,
+    symbol: token.symbol,
+    name: token.name,
+    decimals: token.decimals,
+    is_visible: token.isVisible
+  };
+}
+
+async function getWalletTokens(walletId, userId) {
+  const database = await connectToMongoDB();
+  const tokens = await database.collection('tokens')
+    .find({ 
+      walletId: new ObjectId(walletId),
+      userId: new ObjectId(userId)
+    })
+    .sort({ createdAt: -1 })
+    .toArray();
+  
+  return tokens.map(token => ({
+    id: token._id.toString(),
+    contract_address: token.contractAddress,
+    symbol: token.symbol,
+    name: token.name,
+    decimals: token.decimals,
+    is_visible: token.isVisible
+  }));
+}
+
+async function updateTokenVisibility(tokenId, userId, isVisible) {
+  const database = await connectToMongoDB();
+  
+  const result = await database.collection('tokens').findOneAndUpdate(
+    {
+      _id: new ObjectId(tokenId),
+      userId: new ObjectId(userId)
+    },
+    { $set: { isVisible } },
+    { returnDocument: 'after' }
+  );
+  
+  return result;
+}
+
+async function removeToken(tokenId, userId) {
+  const database = await connectToMongoDB();
+  
+  const result = await database.collection('tokens').findOneAndDelete({
+    _id: new ObjectId(tokenId),
+    userId: new ObjectId(userId)
+  });
+  
+  return result;
+}
+
+// Transaction operations (unchanged)
 async function saveTransaction(userId, walletAddress, hash, toAddress, fromAddress, value, timestamp, txType, blockNumber = null) {
   const database = await connectToMongoDB();
   
@@ -329,10 +430,14 @@ module.exports = {
   findUserById,
   createWallet,
   getUserWallets,
-  getFirstUserWallet,
+  getWalletById,
   getWalletPrivateKey,
   setActiveWallet,
   deleteWallet,
+  addToken,
+  getWalletTokens,
+  updateTokenVisibility,
+  removeToken,
   saveTransaction,
   getTransactionByHash,
   updateTransactionStatus,

@@ -1,4 +1,4 @@
-// Simplified Express API server - no lock/unlock mechanism
+// Express API server with ERC20 token support
 const express = require('express');
 const jwt = require('jsonwebtoken');
 const crypto = require('crypto');
@@ -66,7 +66,7 @@ function authenticateToken(req, res, next) {
   });
 }
 
-// Auth endpoints
+// Auth endpoints (existing code...)
 app.post('/api/register', async (req, res) => {
   try {
     const { email, username, password } = req.body;
@@ -135,7 +135,7 @@ app.get('/api/user', authenticateToken, async (req, res) => {
   }
 });
 
-// Wallet endpoints - simplified
+// Wallet endpoints (existing code...)
 app.get('/api/wallets', authenticateToken, async (req, res) => {
   try {
     const wallets = await db.getUserWallets(req.user.id);
@@ -249,7 +249,108 @@ app.post('/api/wallets/:id/private-key', authenticateToken, async (req, res) => 
   }
 });
 
-// Transaction endpoints
+// Token endpoints - NEW
+app.get('/api/tokens/:walletId', authenticateToken, async (req, res) => {
+  try {
+    const { walletId } = req.params;
+    const tokens = await db.getWalletTokens(walletId, req.user.id);
+    
+    const formattedTokens = tokens.map(token => ({
+      id: token.id,
+      contractAddress: token.contract_address,
+      symbol: token.symbol,
+      name: token.name,
+      decimals: token.decimals,
+      isVisible: token.is_visible
+    }));
+    
+    res.json(formattedTokens);
+  } catch (error) {
+    console.error('Get tokens error:', error);
+    res.status(500).json({ error: 'Failed to get tokens' });
+  }
+});
+
+app.post('/api/tokens', authenticateToken, async (req, res) => {
+  try {
+    const { walletId, contractAddress, symbol, name, decimals } = req.body;
+
+    if (!walletId || !contractAddress || !symbol || !name || decimals === undefined) {
+      return res.status(400).json({ error: 'All token fields are required' });
+    }
+
+    // Verify wallet belongs to user
+    const wallet = await db.getWalletById(walletId, req.user.id);
+    if (!wallet) {
+      return res.status(404).json({ error: 'Wallet not found' });
+    }
+
+    const token = await db.addToken(
+      req.user.id,
+      walletId,
+      contractAddress,
+      symbol,
+      name,
+      decimals
+    );
+
+    res.json({
+      id: token.id,
+      contractAddress: token.contract_address,
+      symbol: token.symbol,
+      name: token.name,
+      decimals: token.decimals,
+      isVisible: token.is_visible
+    });
+  } catch (error) {
+    console.error('Add token error:', error);
+    if (error.message && error.message.includes('duplicate')) {
+      res.status(400).json({ error: 'Token already added to this wallet' });
+    } else {
+      res.status(500).json({ error: 'Failed to add token' });
+    }
+  }
+});
+
+app.put('/api/tokens/:id/visibility', authenticateToken, async (req, res) => {
+  try {
+    const { id } = req.params;
+    const { isVisible } = req.body;
+
+    if (typeof isVisible !== 'boolean') {
+      return res.status(400).json({ error: 'isVisible must be a boolean' });
+    }
+
+    const token = await db.updateTokenVisibility(id, req.user.id, isVisible);
+    
+    if (!token) {
+      return res.status(404).json({ error: 'Token not found' });
+    }
+
+    res.json({ message: 'Token visibility updated' });
+  } catch (error) {
+    console.error('Update token visibility error:', error);
+    res.status(500).json({ error: 'Failed to update token visibility' });
+  }
+});
+
+app.delete('/api/tokens/:id', authenticateToken, async (req, res) => {
+  try {
+    const { id } = req.params;
+    const token = await db.removeToken(id, req.user.id);
+    
+    if (!token) {
+      return res.status(404).json({ error: 'Token not found' });
+    }
+
+    res.json({ message: 'Token removed successfully' });
+  } catch (error) {
+    console.error('Remove token error:', error);
+    res.status(500).json({ error: 'Failed to remove token' });
+  }
+});
+
+// Transaction endpoints (existing code...)
 app.get('/api/transactions', authenticateToken, async (req, res) => {
   try {
     const { walletAddress, limit } = req.query;
@@ -324,7 +425,7 @@ async function startServer() {
     const PORT = process.env.PORT || 3001;
     app.listen(PORT, () => {
       console.log(`API server running on port ${PORT}`);
-      console.log('Simplified wallet system - no lock/unlock required');
+      console.log('ERC20 token support enabled');
     });
   } catch (error) {
     console.error('Failed to start server:', error);
