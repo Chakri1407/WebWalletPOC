@@ -1,8 +1,10 @@
 import { useState, useEffect } from 'react';
 import { ethers } from 'ethers';
 import { RefreshCw, History, ArrowDownLeft, ArrowUpRight, X } from 'lucide-react';
+import ApiService from '../../lib/api';
 
 interface Transaction {
+  id: string;
   hash: string;
   to: string;
   from: string;
@@ -10,7 +12,10 @@ interface Transaction {
   timestamp: number;
   status: 'pending' | 'confirmed' | 'failed';
   type: 'sent' | 'received';
-  blockNumber?: number;
+  block_number?: number;
+  token_address?: string;
+  token_symbol?: string;
+  token_decimals?: number;
 }
 
 interface Account {
@@ -27,6 +32,12 @@ interface TransactionHistoryModalProps {
   activeAccount: Account | null;
   provider: ethers.JsonRpcProvider | null;
   blockExplorerUrl: string;
+  token?: {
+    contractAddress: string;
+    symbol: string;
+    name: string;
+    decimals: number;
+  } | null;
 }
 
 export default function TransactionHistoryModal({ 
@@ -34,59 +45,160 @@ export default function TransactionHistoryModal({
   onClose, 
   activeAccount, 
   provider, 
-  blockExplorerUrl 
+  blockExplorerUrl,
+  token = null
 }: TransactionHistoryModalProps) {
   const [transactions, setTransactions] = useState<Transaction[]>([]);
   const [isLoading, setIsLoading] = useState(false);
 
   useEffect(() => {
-    if (show && activeAccount && provider) {
+    if (show && activeAccount) {
       fetchTransactions();
     }
-  }, [show, activeAccount, provider]);
+  }, [show, activeAccount, token]);
 
   const fetchTransactions = async () => {
-  if (!activeAccount || !provider) return;
+    if (!activeAccount || !provider) return;
 
-  try {
-    setIsLoading(true);
-    
-    // Add a small delay to simulate loading
-    await new Promise(resolve => setTimeout(resolve, 2000));
-    
-    // Mock transactions for testing - REMOVE THIS LATER
-    const mockTransactions: Transaction[] = [
-      {
-        hash: '0x1234567890abcdef1234567890abcdef1234567890abcdef1234567890abcdef',
-        to: activeAccount.address,
-        from: '0x742d35Cc7bA1120e8D4E8d4E8d4E8d4E8d4E8d4E',
-        value: '0.1',
-        timestamp: Date.now() - 86400000, // 1 day ago
-        status: 'confirmed',
-        type: 'received',
-        blockNumber: 12345
-      },
-      {
-        hash: '0xabcdef1234567890abcdef1234567890abcdef1234567890abcdef1234567890',
-        to: '0x742d35Cc7bA1120e8D4E8d4E8d4E8d4E8d4E8d4E',
-        from: activeAccount.address,
-        value: '0.05',
-        timestamp: Date.now() - 172800000, // 2 days ago
-        status: 'confirmed',
-        type: 'sent',
-        blockNumber: 12340
+    try {
+      setIsLoading(true);
+      
+      // First, try to get transactions from database
+      let dbTransactions: Transaction[] = [];
+      try {
+        const dbTxs = await ApiService.getTransactions(
+          activeAccount.address, 
+          token?.contractAddress
+        );
+        
+        dbTransactions = dbTxs.map(tx => ({
+          id: tx.id,
+          hash: tx.hash,
+          to: tx.to,
+          from: tx.from,
+          value: tx.value,
+          timestamp: typeof tx.timestamp === 'number' ? tx.timestamp * 1000 : Date.now(),
+          status: tx.status,
+          type: tx.type,
+          block_number: tx.block_number,
+          token_address: token?.contractAddress,
+          token_symbol: token?.symbol,
+          token_decimals: token?.decimals
+        }));
+      } catch (dbError) {
+        console.warn('Database transactions not available:', dbError);
       }
-    ];
-    
-    // Use mock data for now
-    setTransactions(mockTransactions);
-    
-  } catch (error) {
-    console.error('Error fetching transaction history:', error);
-  } finally {
-    setIsLoading(false);
-  }
-}; 
+
+      // If no database transactions, try blockchain scanning (simplified)
+      let blockchainTxs: Transaction[] = [];
+      if (dbTransactions.length === 0) {
+        try {
+          blockchainTxs = await scanRecentBlocks();
+        } catch (scanError) {
+          console.warn('Blockchain scanning failed:', scanError);
+        }
+      }
+
+      const allTxs = [...dbTransactions, ...blockchainTxs];
+      
+      // Remove duplicates based on hash
+      const uniqueTxs = allTxs.filter((tx, index, self) => 
+        index === self.findIndex(t => t.hash === tx.hash)
+      );
+      
+      // Sort by timestamp (newest first)
+      uniqueTxs.sort((a, b) => b.timestamp - a.timestamp);
+      
+      setTransactions(uniqueTxs.slice(0, 50)); // Limit to 50 transactions
+      
+    } catch (error) {
+      console.error('Error fetching transaction history:', error);
+      setTransactions([]);
+    } finally {
+      setIsLoading(false);
+    }
+  };
+
+  const scanRecentBlocks = async (): Promise<Transaction[]> => {
+    if (!provider || !activeAccount) return [];
+
+    try {
+      const currentBlock = await provider.getBlockNumber();
+      const startBlock = Math.max(0, currentBlock - 100); // Scan last 100 blocks only
+      
+      console.log(`Scanning blocks ${startBlock} to ${currentBlock}`);
+      
+      const transactions: Transaction[] = [];
+      
+      // Scan blocks in smaller batches to avoid rate limits
+      for (let blockNum = currentBlock; blockNum > startBlock && transactions.length < 20; blockNum -= 5) {
+        try {
+          // Get multiple blocks in parallel (but limited to avoid rate limits)
+          const blockPromises = [];
+          for (let i = 0; i < 5 && (blockNum - i) > startBlock; i++) {
+            blockPromises.push(provider.getBlock(blockNum - i, true));
+          }
+          
+          const blocks = await Promise.allSettled(blockPromises);
+          
+          for (const blockResult of blocks) {
+            if (blockResult.status !== 'fulfilled' || !blockResult.value) continue;
+            
+            const block = blockResult.value;
+            if (!block.transactions) continue;
+            
+            for (const txData of block.transactions) {
+              if (typeof txData === 'string') continue;
+              
+              const tx = txData as ethers.TransactionResponse;
+              
+              if (!token) {
+                // ETH transactions
+                if (tx.to?.toLowerCase() === activeAccount.address.toLowerCase() ||
+                    tx.from?.toLowerCase() === activeAccount.address.toLowerCase()) {
+                  
+                  const isReceived = tx.to?.toLowerCase() === activeAccount.address.toLowerCase();
+                  
+                  transactions.push({
+                    id: `blockchain-eth-${tx.hash}`,
+                    hash: tx.hash,
+                    to: tx.to || '',
+                    from: tx.from,
+                    value: ethers.formatEther(tx.value),
+                    timestamp: block.timestamp * 1000,
+                    status: 'confirmed',
+                    type: isReceived ? 'received' : 'sent',
+                    block_number: block.number
+                  });
+                }
+              }
+              
+              if (transactions.length >= 20) break;
+            }
+            
+            if (transactions.length >= 20) break;
+          }
+        } catch (batchError) {
+          console.warn(`Error scanning block batch starting at ${blockNum}:`, batchError);
+          continue;
+        }
+      }
+      
+      console.log(`Found ${transactions.length} transactions from blockchain`);
+      return transactions;
+      
+    } catch (error) {
+      console.error('Error in blockchain scan:', error);
+      return [];
+    }
+  };
+
+  const formatTransactionValue = (tx: Transaction) => {
+    const symbol = tx.token_symbol || 'ETH';
+    const value = parseFloat(tx.value).toFixed(6);
+    const sign = tx.type === 'received' ? '+' : '-';
+    return `${sign}${value} ${symbol}`;
+  };
 
   if (!show) return null;
 
@@ -119,7 +231,7 @@ export default function TransactionHistoryModal({
           marginBottom: '20px' 
         }}>
           <h3 style={{ fontSize: '20px', fontWeight: 'bold', margin: 0 }}>
-            Transaction History
+            {token ? `${token.symbol} History` : 'Transaction History'}
           </h3>
           <div style={{ display: 'flex', gap: '8px' }}>
             <button
@@ -128,12 +240,14 @@ export default function TransactionHistoryModal({
               style={{
                 background: 'none',
                 border: 'none',
-                cursor: 'pointer',
+                cursor: isLoading ? 'not-allowed' : 'pointer',
                 padding: '4px',
                 color: '#666'
               }}
             >
-              <RefreshCw size={20} />
+              <RefreshCw size={20} style={{
+                animation: isLoading ? 'spin 1s linear infinite' : 'none'
+              }} />
             </button>
             <button
               onClick={onClose}
@@ -156,16 +270,36 @@ export default function TransactionHistoryModal({
         }}>
           {isLoading ? (
             <div style={{ textAlign: 'center', padding: '40px', color: '#666' }}>
-              <RefreshCw size={32} />
-              <p>Loading transactions...</p>
+              <RefreshCw size={32} style={{ animation: 'spin 1s linear infinite' }} />
+              <p>Scanning blockchain...</p>
+              <p style={{ fontSize: '12px' }}>This may take a moment</p>
             </div>
           ) : transactions.length === 0 ? (
             <div style={{ textAlign: 'center', padding: '40px', color: '#666' }}>
               <History size={48} style={{ opacity: 0.5 }} />
               <p>No transactions found</p>
               <p style={{ fontSize: '14px' }}>
-                Transactions will appear here once you send or receive ETH.
+                {token 
+                  ? `${token.symbol} transactions will appear here after you send or receive tokens.`
+                  : 'ETH transactions will appear here after you send or receive ETH.'
+                }
               </p>
+              <button
+                onClick={fetchTransactions}
+                style={{
+                  background: 'linear-gradient(135deg, #667eea 0%, #764ba2 100%)',
+                  border: 'none',
+                  borderRadius: '8px',
+                  padding: '8px 16px',
+                  color: 'white',
+                  fontSize: '14px',
+                  fontWeight: '600',
+                  cursor: 'pointer',
+                  marginTop: '12px'
+                }}
+              >
+                Scan Blockchain
+              </button>
             </div>
           ) : (
             <div style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
@@ -205,6 +339,7 @@ export default function TransactionHistoryModal({
                       <div>
                         <p style={{ fontSize: '14px', fontWeight: '600', margin: 0 }}>
                           {tx.type === 'received' ? 'Received' : 'Sent'}
+                          {tx.token_symbol && ` ${tx.token_symbol}`}
                         </p>
                         <p style={{ fontSize: '12px', color: '#666', margin: 0 }}>
                           {new Date(tx.timestamp).toLocaleDateString()} {new Date(tx.timestamp).toLocaleTimeString()}
@@ -218,8 +353,20 @@ export default function TransactionHistoryModal({
                         margin: 0,
                         color: tx.type === 'received' ? '#10b981' : '#ef4444'
                       }}>
-                        {tx.type === 'received' ? '+' : '-'}{parseFloat(tx.value).toFixed(4)} ETH
+                        {formatTransactionValue(tx)}
                       </p>
+                      <span style={{
+                        fontSize: '10px',
+                        background: tx.status === 'confirmed' ? '#dcfce7' : 
+                                  tx.status === 'pending' ? '#fef3c7' : '#fee2e2',
+                        color: tx.status === 'confirmed' ? '#166534' :
+                               tx.status === 'pending' ? '#92400e' : '#991b1b',
+                        padding: '2px 6px',
+                        borderRadius: '4px',
+                        textTransform: 'capitalize'
+                      }}>
+                        {tx.status}
+                      </span>
                     </div>
                   </div>
                   

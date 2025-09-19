@@ -350,13 +350,14 @@ app.delete('/api/tokens/:id', authenticateToken, async (req, res) => {
   }
 });
 
-// Transaction endpoints (existing code...)
+// Transaction endpoints (updated)
 app.get('/api/transactions', authenticateToken, async (req, res) => {
   try {
-    const { walletAddress, limit } = req.query;
+    const { walletAddress, tokenAddress, limit } = req.query;
     const transactions = await db.getUserTransactions(
       req.user.id,
       walletAddress,
+      tokenAddress,
       limit ? parseInt(limit) : 50
     );
     res.json(transactions);

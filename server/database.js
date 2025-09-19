@@ -334,8 +334,8 @@ async function removeToken(tokenId, userId) {
   return result;
 }
 
-// Transaction operations (unchanged)
-async function saveTransaction(userId, walletAddress, hash, toAddress, fromAddress, value, timestamp, txType, blockNumber = null) {
+// Transaction operations (updated to support token transactions)
+async function saveTransaction(userId, walletAddress, hash, toAddress, fromAddress, value, timestamp, txType, blockNumber = null, tokenAddress = null, tokenSymbol = null, tokenDecimals = null) {
   const database = await connectToMongoDB();
   
   const transaction = {
@@ -349,6 +349,9 @@ async function saveTransaction(userId, walletAddress, hash, toAddress, fromAddre
     status: 'pending',
     txType,
     blockNumber,
+    tokenAddress,
+    tokenSymbol, 
+    tokenDecimals,
     createdAt: new Date()
   };
   
@@ -394,12 +397,15 @@ async function updateTransactionStatus(hash, status) {
   };
 }
 
-async function getUserTransactions(userId, walletAddress = null, limit = 50) {
+async function getUserTransactions(userId, walletAddress = null, tokenAddress = null, limit = 50) {
   const database = await connectToMongoDB();
   
   const query = { userId: new ObjectId(userId) };
   if (walletAddress) {
     query.walletAddress = walletAddress;
+  }
+  if (tokenAddress) {
+    query.tokenAddress = tokenAddress;
   }
   
   const transactions = await database.collection('transactions')

@@ -49,14 +49,48 @@ export default function SendModal({ show, onClose, onSuccess, activeAccount, pro
 
       alert(`Transaction sent! Hash: ${tx.hash}`);
       
+      // Save transaction to database immediately as pending
+      try {
+        await ApiService.saveTransaction(
+          activeAccount.address,
+          tx.hash,
+          address, // to address
+          activeAccount.address, // from address  
+          amount,
+          Math.floor(Date.now() / 1000),
+          'sent'
+        );
+        console.log('Transaction saved to database');
+      } catch (saveError) {
+        console.warn('Failed to save transaction to database:', saveError);
+      }
+      
       // Reset form
       setAddress('');
       setAmount('');
       onSuccess();
       onClose();
       
-      // Wait for confirmation
-      await tx.wait();
+      // Wait for confirmation in background and update status
+      (async () => {
+        try {
+          const receipt = await tx.wait();
+          console.log('Transaction confirmed:', receipt);
+          
+          // Update transaction status to confirmed
+          await ApiService.updateTransactionStatus(tx.hash, 'confirmed');
+          console.log('Transaction status updated to confirmed');
+        } catch (confirmError) {
+          console.error('Transaction failed:', confirmError);
+          
+          // Update transaction status to failed
+          try {
+            await ApiService.updateTransactionStatus(tx.hash, 'failed');
+          } catch (updateError) {
+            console.warn('Failed to update transaction status:', updateError);
+          }
+        }
+      })();
       
     } catch (error) {
       console.error('Error sending transaction:', error);

@@ -74,6 +74,49 @@ export default function SendTokenModal({ show, onClose, onSuccess, activeAccount
 
       alert(`Token transfer sent! Hash: ${tx.hash}`);
       
+      // Save transaction to database immediately as pending
+      try {
+        await ApiService.saveTransaction(
+          activeAccount.address,
+          tx.hash,
+          address, // to address
+          activeAccount.address, // from address
+          amount,
+          Math.floor(Date.now() / 1000),
+          'sent'
+        );
+        console.log('Token transaction saved to database');
+      } catch (saveError) {
+        console.warn('Failed to save token transaction to database:', saveError);
+      }
+      
+      // Reset form
+      setAddress('');
+      setAmount('');
+      onSuccess();
+      onClose();
+      
+      // Wait for confirmation in background and update status
+      (async () => {
+        try {
+          const receipt = await tx.wait();
+          console.log('Token transaction confirmed:', receipt);
+          
+          // Update transaction status to confirmed
+          await ApiService.updateTransactionStatus(tx.hash, 'confirmed');
+          console.log('Token transaction status updated to confirmed');
+        } catch (confirmError) {
+          console.error('Token transaction failed:', confirmError);
+          
+          // Update transaction status to failed
+          try {
+            await ApiService.updateTransactionStatus(tx.hash, 'failed');
+          } catch (updateError) {
+            console.warn('Failed to update token transaction status:', updateError);
+          }
+        }
+      })();
+      
       // Reset form
       setAddress('');
       setAmount('');

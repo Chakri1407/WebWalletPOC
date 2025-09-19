@@ -193,7 +193,7 @@ export const useWalletData = () => {
     }
   }, [activeAccount, provider]);
 
-  // Auto-refresh balances every 30 seconds for active account
+  // Enhanced auto-refresh that also checks for new received transactions
   useEffect(() => {
     if (!activeAccount || !provider) return;
 
@@ -202,8 +202,63 @@ export const useWalletData = () => {
         clearInterval(balanceUpdateIntervalRef.current);
       }
 
-      balanceUpdateIntervalRef.current = setInterval(() => {
+      balanceUpdateIntervalRef.current = setInterval(async () => {
+        // Refresh ETH balance
         refreshBalance();
+        
+        // Check for new received transactions
+        try {
+          const currentBlock = await provider.getBlockNumber();
+          const fromBlock = Math.max(0, currentBlock - 10); // Check last 10 blocks
+          
+          for (let blockNum = currentBlock; blockNum > fromBlock; blockNum--) {
+            try {
+              const block = await provider.getBlock(blockNum, true);
+              if (!block?.transactions) continue;
+              
+              for (const txData of block.transactions) {
+                if (typeof txData === 'string') continue;
+                
+                const tx = txData as ethers.TransactionResponse;
+                
+                // Check if this is a transaction TO our address (received)
+                if (tx.to?.toLowerCase() === activeAccount.address.toLowerCase() &&
+                    tx.from?.toLowerCase() !== activeAccount.address.toLowerCase()) {
+                  
+                  // Check if we already have this transaction
+                  try {
+                    const existingTxs = await ApiService.getTransactions(activeAccount.address);
+                    const txExists = existingTxs.some(existingTx => existingTx.hash === tx.hash);
+                    
+                    if (!txExists) {
+                      // Save the received transaction
+                      await ApiService.saveTransaction(
+                        activeAccount.address,
+                        tx.hash,
+                        activeAccount.address, // to (us)
+                        tx.from, // from (sender)
+                        ethers.formatEther(tx.value),
+                        Math.floor(Date.now() / 1000),
+                        'received'
+                      );
+                      
+                      console.log('New received transaction detected and saved:', tx.hash);
+                      
+                      // Update status to confirmed since it's already in a block
+                      await ApiService.updateTransactionStatus(tx.hash, 'confirmed');
+                    }
+                  } catch (saveError) {
+                    console.warn('Error saving received transaction:', saveError);
+                  }
+                }
+              }
+            } catch (blockError) {
+              continue;
+            }
+          }
+        } catch (scanError) {
+          console.warn('Error scanning for received transactions:', scanError);
+        }
       }, 30000); // 30 seconds
     };
 

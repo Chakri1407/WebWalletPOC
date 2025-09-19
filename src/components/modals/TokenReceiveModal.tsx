@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { X, Copy, Check } from 'lucide-react';
+import { X, Copy, Check, History } from 'lucide-react';
 
 interface Token {
   id: string;
@@ -24,9 +24,10 @@ interface TokenReceiveModalProps {
   onClose: () => void;
   activeAccount: Account | null;
   token: Token | null;
+  onShowHistory?: (token: Token) => void;
 }
 
-export default function TokenReceiveModal({ show, onClose, activeAccount, token }: TokenReceiveModalProps) {
+export default function TokenReceiveModal({ show, onClose, activeAccount, token, onShowHistory }: TokenReceiveModalProps) {
   const [contractCopied, setContractCopied] = useState(false);
 
   const copyContractAddress = async () => {
@@ -187,22 +188,52 @@ export default function TokenReceiveModal({ show, onClose, activeAccount, token 
           </div>
         </div>
 
-        <button
-          onClick={onClose}
-          style={{
-            width: '100%',
-            background: '#f3f4f6',
-            border: 'none',
-            borderRadius: '8px',
-            padding: '12px 24px',
-            color: '#374151',
-            fontSize: '16px',
-            fontWeight: '600',
-            cursor: 'pointer'
-          }}
-        >
-          Close
-        </button>
+        <div style={{ display: 'flex', gap: '12px' }}>
+          <button
+            onClick={onClose}
+            style={{
+              flex: 1,
+              background: '#f3f4f6',
+              border: 'none',
+              borderRadius: '8px',
+              padding: '12px 24px',
+              color: '#374151',
+              fontSize: '16px',
+              fontWeight: '600',
+              cursor: 'pointer'
+            }}
+          >
+            Close
+          </button>
+          
+          {onShowHistory && (
+            <button
+              onClick={() => {
+                if (token) {
+                  onShowHistory(token);
+                }
+              }}
+              style={{
+                flex: 1,
+                background: 'linear-gradient(135deg, #3b82f6 0%, #1d4ed8 100%)',
+                border: 'none',
+                borderRadius: '8px',
+                padding: '12px 24px',
+                color: 'white',
+                fontSize: '16px',
+                fontWeight: '600',
+                cursor: 'pointer',
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'center',
+                gap: '8px'
+              }}
+            >
+              <History size={16} />
+              History
+            </button>
+          )}
+        </div>
       </div>
     </div>
   );

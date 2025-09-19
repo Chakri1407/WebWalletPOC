@@ -206,10 +206,13 @@ class ApiService {
   }
 
   // Transaction operations
-  static async getTransactions(walletAddress?: string): Promise<TransactionRecord[]> {
+  static async getTransactions(walletAddress?: string, tokenAddress?: string): Promise<TransactionRecord[]> {
     const params = new URLSearchParams();
     if (walletAddress) {
       params.append('walletAddress', walletAddress);
+    }
+    if (tokenAddress) {
+      params.append('tokenAddress', tokenAddress);
     }
 
     const response = await fetch(`${API_BASE_URL}/transactions?${params}`, {

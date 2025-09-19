@@ -48,6 +48,7 @@ export default function EnhancedWallet() {
   const [showSendTokenModal, setShowSendTokenModal] = useState(false);
   const [showTokenReceiveModal, setShowTokenReceiveModal] = useState(false);
   const [addressCopied, setAddressCopied] = useState(false);
+  const [showTokenHistoryModal, setShowTokenHistoryModal] = useState(false);
   const [selectedToken, setSelectedToken] = useState<Token | null>(null);
   const [tokenRefreshTrigger, setTokenRefreshTrigger] = useState(0);
 
@@ -98,6 +99,12 @@ export default function EnhancedWallet() {
     // Refresh both ETH balance and token balances
     refreshBalance();
     setTokenRefreshTrigger(prev => prev + 1);
+  };
+
+  const handleShowTokenHistory = (token: Token) => {
+    setSelectedToken(token);
+    setShowTokenReceiveModal(false);
+    setShowTokenHistoryModal(true);
   };
 
   // Show loading spinner while initially loading
@@ -361,6 +368,24 @@ export default function EnhancedWallet() {
           }}
           activeAccount={activeAccount}
           token={selectedToken}
+          onShowHistory={handleShowTokenHistory}
+        />
+
+        <TransactionHistoryModal 
+          show={showTokenHistoryModal}
+          onClose={() => {
+            setShowTokenHistoryModal(false);
+            setSelectedToken(null);
+          }}
+          activeAccount={activeAccount}
+          provider={provider}
+          blockExplorerUrl={HOLESKY_CONFIG.blockExplorerUrls[0]}
+          token={selectedToken ? {
+            contractAddress: selectedToken.contractAddress,
+            symbol: selectedToken.symbol,
+            name: selectedToken.name,
+            decimals: selectedToken.decimals
+          } : null}
         />
 
         <SendTokenModal 
