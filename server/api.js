@@ -1,4 +1,4 @@
-// Express API server for wallet operations
+// Simplified Express API server - no lock/unlock mechanism
 const express = require('express');
 const jwt = require('jsonwebtoken');
 const crypto = require('crypto');
@@ -13,63 +13,39 @@ const JWT_SECRET = process.env.JWT_SECRET || (() => {
   return crypto.randomBytes(64).toString('hex');
 })();
 
+// Use a simple static key for encryption (in production, use proper key management)
+const ENCRYPTION_KEY = crypto.scryptSync('wallet-encryption-key', 'salt', 32);
+
 // Middleware
 app.use(cors());
 app.use(express.json());
 
-// Secure private key encryption using AES-256-GCM with proper KDF
-function encryptPrivateKey(privateKey, userPassword) {
-  const salt = crypto.randomBytes(32);
-  const iv = crypto.randomBytes(12); // 12 bytes for GCM
+// Simple encryption/decryption using AES-256-GCM
+function encryptPrivateKey(privateKey) {
+  const iv = crypto.randomBytes(12);
+  const cipher = crypto.createCipheriv('aes-256-gcm', ENCRYPTION_KEY, iv);
   
-  return new Promise((resolve, reject) => {
-    scrypt(userPassword, salt, 32, (err, derivedKey) => {
-      if (err) reject(err);
-      
-      try {
-        const cipher = crypto.createCipheriv('aes-256-gcm', derivedKey, iv);
-        let encrypted = cipher.update(privateKey, 'utf8', 'hex');
-        encrypted += cipher.final('hex');
-        const authTag = cipher.getAuthTag();
-        
-        // Return JSON string for database storage
-        const encryptedData = {
-          salt: salt.toString('hex'),
-          iv: iv.toString('hex'),
-          encrypted,
-          authTag: authTag.toString('hex')
-        };
-        resolve(JSON.stringify(encryptedData));
-      } catch (error) {
-        reject(error);
-      }
-    });
+  let encrypted = cipher.update(privateKey, 'utf8', 'hex');
+  encrypted += cipher.final('hex');
+  const authTag = cipher.getAuthTag();
+  
+  return JSON.stringify({
+    iv: iv.toString('hex'),
+    encrypted,
+    authTag: authTag.toString('hex')
   });
 }
 
-function decryptPrivateKey(encryptedDataString, userPassword) {
-  return new Promise((resolve, reject) => {
-    try {
-      const { salt, iv, encrypted, authTag } = JSON.parse(encryptedDataString);
-      
-      scrypt(userPassword, Buffer.from(salt, 'hex'), 32, (err, derivedKey) => {
-        if (err) reject(err);
-        
-        try {
-          const decipher = crypto.createDecipheriv('aes-256-gcm', derivedKey, Buffer.from(iv, 'hex'));
-          decipher.setAuthTag(Buffer.from(authTag, 'hex'));
-          
-          let decrypted = decipher.update(encrypted, 'hex', 'utf8');
-          decrypted += decipher.final('utf8');
-          resolve(decrypted);
-        } catch (error) {
-          reject(error);
-        }
-      });
-    } catch (error) {
-      reject(error);
-    }
-  });
+function decryptPrivateKey(encryptedDataString) {
+  const { iv, encrypted, authTag } = JSON.parse(encryptedDataString);
+  
+  const decipher = crypto.createDecipheriv('aes-256-gcm', ENCRYPTION_KEY, Buffer.from(iv, 'hex'));
+  decipher.setAuthTag(Buffer.from(authTag, 'hex'));
+  
+  let decrypted = decipher.update(encrypted, 'hex', 'utf8');
+  decrypted += decipher.final('utf8');
+  
+  return decrypted;
 }
 
 // JWT middleware
@@ -112,7 +88,7 @@ app.post('/api/register', async (req, res) => {
     });
   } catch (error) {
     console.error('Registration error:', error);
-    if (error.code === '23505') { // Unique constraint violation
+    if (error.code === '23505') {
       res.status(400).json({ error: 'Email already exists' });
     } else {
       res.status(500).json({ error: 'Registration failed' });
@@ -159,11 +135,10 @@ app.get('/api/user', authenticateToken, async (req, res) => {
   }
 });
 
-// Wallet endpoints
+// Wallet endpoints - simplified
 app.get('/api/wallets', authenticateToken, async (req, res) => {
   try {
     const wallets = await db.getUserWallets(req.user.id);
-    // Convert snake_case to camelCase for client compatibility
     const formattedWallets = wallets.map(wallet => ({
       id: wallet.id,
       accountName: wallet.account_name,
@@ -188,24 +163,16 @@ app.post('/api/wallets', authenticateToken, async (req, res) => {
 
     let wallet;
     if (privateKey) {
-      // Import existing wallet
       try {
         wallet = new ethers.Wallet(privateKey);
       } catch (error) {
         return res.status(400).json({ error: 'Invalid private key' });
       }
     } else {
-      // Create new wallet
       wallet = ethers.Wallet.createRandom();
     }
 
-    // Require password for private key encryption
-    const userPassword = req.body.password;
-    if (!userPassword) {
-      return res.status(400).json({ error: 'Password required for wallet encryption' });
-    }
-    
-    const encryptedPrivateKey = await encryptPrivateKey(wallet.privateKey, userPassword);
+    const encryptedPrivateKey = encryptPrivateKey(wallet.privateKey);
 
     const newWallet = await db.createWallet(
       req.user.id,
@@ -230,17 +197,9 @@ app.post('/api/wallets', authenticateToken, async (req, res) => {
 app.put('/api/wallets/:id/active', authenticateToken, async (req, res) => {
   try {
     const walletId = req.params.id;
-    console.log('Attempting to set active wallet:', walletId);
-    console.log('For user:', req.user.id);
-    
-    // First, let's check what wallets exist for this user
-    const userWallets = await db.getUserWallets(req.user.id);
-    console.log('User wallets:', userWallets.map(w => ({ id: w.id, name: w.account_name })));
-    
     const wallet = await db.setActiveWallet(walletId, req.user.id);
     
     if (!wallet) {
-      console.log('Wallet not found after setActiveWallet call');
       return res.status(404).json({ error: 'Wallet not found' });
     }
 
@@ -275,11 +234,6 @@ app.delete('/api/wallets/:id', authenticateToken, async (req, res) => {
 app.post('/api/wallets/:id/private-key', authenticateToken, async (req, res) => {
   try {
     const walletId = req.params.id;
-    const { password } = req.body;
-    
-    if (!password) {
-      return res.status(400).json({ error: 'Password required to decrypt private key' });
-    }
     
     const encryptedPrivateKey = await db.getWalletPrivateKey(walletId, req.user.id);
     
@@ -287,7 +241,7 @@ app.post('/api/wallets/:id/private-key', authenticateToken, async (req, res) => 
       return res.status(404).json({ error: 'Wallet not found' });
     }
 
-    const privateKey = await decryptPrivateKey(encryptedPrivateKey, password);
+    const privateKey = decryptPrivateKey(encryptedPrivateKey);
     res.json({ privateKey });
   } catch (error) {
     console.error('Get private key error:', error);
@@ -339,7 +293,6 @@ app.put('/api/transactions/:hash', authenticateToken, async (req, res) => {
     const { hash } = req.params;
     const { status } = req.body;
 
-    // Verify the transaction belongs to the authenticated user
     const existingTx = await db.getTransactionByHash(hash, req.user.id);
     if (!existingTx) {
       return res.status(404).json({ error: 'Transaction not found or unauthorized' });
@@ -371,6 +324,7 @@ async function startServer() {
     const PORT = process.env.PORT || 3001;
     app.listen(PORT, () => {
       console.log(`API server running on port ${PORT}`);
+      console.log('Simplified wallet system - no lock/unlock required');
     });
   } catch (error) {
     console.error('Failed to start server:', error);
@@ -382,4 +336,4 @@ if (require.main === module) {
   startServer();
 }
 
-module.exports = app;
+module.exports = app; 

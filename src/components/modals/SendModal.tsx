@@ -21,11 +21,10 @@ interface SendModalProps {
 export default function SendModal({ show, onClose, onSuccess, activeAccount, provider }: SendModalProps) {
   const [address, setAddress] = useState('');
   const [amount, setAmount] = useState('');
-  const [password, setPassword] = useState('');
   const [isLoading, setIsLoading] = useState(false);
 
   const handleSend = async () => {
-    if (!activeAccount || !provider || !address || !amount || !password) {
+    if (!activeAccount || !provider || !address || !amount) {
       alert('Please fill in all fields');
       return;
     }
@@ -38,8 +37,8 @@ export default function SendModal({ show, onClose, onSuccess, activeAccount, pro
     try {
       setIsLoading(true);
       
-      // Get private key
-      const privateKey = await ApiService.getWalletPrivateKey(activeAccount.id, password);
+      // Get private key directly - no password needed
+      const privateKey = await ApiService.getWalletPrivateKey(activeAccount.id);
       const wallet = new ethers.Wallet(privateKey, provider);
       
       // Send transaction
@@ -53,7 +52,6 @@ export default function SendModal({ show, onClose, onSuccess, activeAccount, pro
       // Reset form
       setAddress('');
       setAmount('');
-      setPassword('');
       onSuccess();
       onClose();
       
@@ -70,7 +68,7 @@ export default function SendModal({ show, onClose, onSuccess, activeAccount, pro
         } else if (error.message.includes('insufficient funds')) {
           errorMessage += 'Insufficient funds for this transaction.';
         } else if (error.message.includes('private key')) {
-          errorMessage += 'Failed to decrypt account. Please check your password.';
+          errorMessage += 'Failed to decrypt account. Please try again.';
         } else {
           errorMessage += error.message;
         }
@@ -88,7 +86,6 @@ export default function SendModal({ show, onClose, onSuccess, activeAccount, pro
     onClose();
     setAddress('');
     setAmount('');
-    setPassword('');
   };
 
   if (!show) return null;
@@ -144,44 +141,18 @@ export default function SendModal({ show, onClose, onSuccess, activeAccount, pro
             border: '2px solid #e5e7eb',
             borderRadius: '8px',
             fontSize: '16px',
-            marginBottom: '16px',
-            boxSizing: 'border-box'
-          }}
-        />
-        <input
-          type="password"
-          placeholder="Account password"
-          value={password}
-          onChange={(e) => setPassword(e.target.value)}
-          style={{
-            width: '100%',
-            padding: '12px 16px',
-            border: '2px solid #e5e7eb',
-            borderRadius: '8px',
-            fontSize: '16px',
             marginBottom: '20px',
             boxSizing: 'border-box'
           }}
         />
-        <div style={{
-          background: '#fee2e2',
-          border: '1px solid #fca5a5',
-          borderRadius: '8px',
-          padding: '12px',
-          marginBottom: '20px'
-        }}>
-          <p style={{ fontSize: '12px', color: '#991b1b', margin: 0 }}>
-            🔐 Your password is required to securely sign this transaction.
-          </p>
-        </div>
         <div style={{ display: 'flex', gap: '12px' }}>
           <button
             onClick={handleSend}
-            disabled={isLoading || !address || !amount || !password}
+            disabled={isLoading || !address || !amount}
             style={{
               flex: 1,
               padding: '12px',
-              background: isLoading || !address || !amount || !password
+              background: isLoading || !address || !amount
                 ? '#9ca3af' 
                 : 'linear-gradient(135deg, #667eea 0%, #764ba2 100%)',
               border: 'none',
@@ -189,7 +160,7 @@ export default function SendModal({ show, onClose, onSuccess, activeAccount, pro
               color: 'white',
               fontSize: '16px',
               fontWeight: '600',
-              cursor: isLoading || !address || !amount || !password ? 'not-allowed' : 'pointer'
+              cursor: isLoading || !address || !amount ? 'not-allowed' : 'pointer'
             }}
           >
             {isLoading ? 'Sending...' : 'Send Transaction'}

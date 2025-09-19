@@ -11,11 +11,10 @@ interface ImportAccountModalProps {
 export default function ImportAccountModal({ show, onClose, onSuccess }: ImportAccountModalProps) {
   const [accountName, setAccountName] = useState('');
   const [privateKey, setPrivateKey] = useState('');
-  const [password, setPassword] = useState('');
   const [isLoading, setIsLoading] = useState(false);
 
   const handleImport = async () => {
-    if (!accountName.trim() || !privateKey.trim() || !password.trim()) {
+    if (!accountName.trim() || !privateKey.trim()) {
       alert('Please fill in all fields');
       return;
     }
@@ -26,11 +25,10 @@ export default function ImportAccountModal({ show, onClose, onSuccess }: ImportA
       // Validate private key
       new ethers.Wallet(privateKey.trim());
       
-      await ApiService.createWallet(accountName.trim(), password.trim(), privateKey.trim());
+      await ApiService.createWallet(accountName.trim(), privateKey.trim());
       
       setAccountName('');
       setPrivateKey('');
-      setPassword('');
       onSuccess();
       onClose();
     } catch (error) {
@@ -93,24 +91,9 @@ export default function ImportAccountModal({ show, onClose, onSuccess }: ImportA
             fontSize: '14px',
             fontFamily: 'monospace',
             height: '80px',
-            marginBottom: '16px',
+            marginBottom: '20px',
             boxSizing: 'border-box',
             resize: 'vertical'
-          }}
-        />
-        <input
-          type="password"
-          placeholder="Password (to encrypt account)"
-          value={password}
-          onChange={(e) => setPassword(e.target.value)}
-          style={{
-            width: '100%',
-            padding: '12px 16px',
-            border: '2px solid #e5e7eb',
-            borderRadius: '8px',
-            fontSize: '16px',
-            marginBottom: '20px',
-            boxSizing: 'border-box'
           }}
         />
         <div style={{
@@ -127,17 +110,19 @@ export default function ImportAccountModal({ show, onClose, onSuccess }: ImportA
         <div style={{ display: 'flex', gap: '12px' }}>
           <button
             onClick={handleImport}
-            disabled={isLoading}
+            disabled={isLoading || !accountName.trim() || !privateKey.trim()}
             style={{
               flex: 1,
               padding: '12px',
-              background: 'linear-gradient(135deg, #4facfe 0%, #00f2fe 100%)',
+              background: isLoading || !accountName.trim() || !privateKey.trim()
+                ? '#9ca3af'
+                : 'linear-gradient(135deg, #4facfe 0%, #00f2fe 100%)',
               border: 'none',
               borderRadius: '8px',
               color: 'white',
               fontSize: '16px',
               fontWeight: '600',
-              cursor: 'pointer'
+              cursor: isLoading || !accountName.trim() || !privateKey.trim() ? 'not-allowed' : 'pointer'
             }}
           >
             {isLoading ? 'Importing...' : 'Import'}
@@ -147,7 +132,6 @@ export default function ImportAccountModal({ show, onClose, onSuccess }: ImportA
               onClose();
               setAccountName('');
               setPrivateKey('');
-              setPassword('');
             }}
             style={{
               flex: 1,

@@ -37,6 +37,7 @@ export default function EnhancedWallet() {
       alert('Address copied to clipboard!');
     }
   };
+
   // Show loading spinner while initially loading
   if (isInitialLoading) {
     return (

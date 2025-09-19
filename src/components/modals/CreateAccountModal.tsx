@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import ApiService from '../../lib/api'; 
+import ApiService from '../../lib/api';
 
 interface CreateAccountModalProps {
   show: boolean;
@@ -9,21 +9,19 @@ interface CreateAccountModalProps {
 
 export default function CreateAccountModal({ show, onClose, onSuccess }: CreateAccountModalProps) {
   const [accountName, setAccountName] = useState('');
-  const [password, setPassword] = useState('');
   const [isLoading, setIsLoading] = useState(false);
 
   const handleCreate = async () => {
-    if (!accountName.trim() || !password.trim()) {
-      alert('Please enter account name and password');
+    if (!accountName.trim()) {
+      alert('Please enter account name');
       return;
     }
 
     try {
       setIsLoading(true);
-      await ApiService.createWallet(accountName.trim(), password);
+      await ApiService.createWallet(accountName.trim());
       
       setAccountName('');
-      setPassword('');
       onSuccess();
       onClose();
     } catch (error) {
@@ -70,21 +68,6 @@ export default function CreateAccountModal({ show, onClose, onSuccess }: CreateA
             border: '2px solid #e5e7eb',
             borderRadius: '8px',
             fontSize: '16px',
-            marginBottom: '16px',
-            boxSizing: 'border-box'
-          }}
-        />
-        <input
-          type="password"
-          placeholder="Password (to encrypt account)"
-          value={password}
-          onChange={(e) => setPassword(e.target.value)}
-          style={{
-            width: '100%',
-            padding: '12px 16px',
-            border: '2px solid #e5e7eb',
-            borderRadius: '8px',
-            fontSize: '16px',
             marginBottom: '20px',
             boxSizing: 'border-box'
           }}
@@ -92,17 +75,19 @@ export default function CreateAccountModal({ show, onClose, onSuccess }: CreateA
         <div style={{ display: 'flex', gap: '12px' }}>
           <button
             onClick={handleCreate}
-            disabled={isLoading}
+            disabled={isLoading || !accountName.trim()}
             style={{
               flex: 1,
               padding: '12px',
-              background: 'linear-gradient(135deg, #667eea 0%, #764ba2 100%)',
+              background: isLoading || !accountName.trim() 
+                ? '#9ca3af' 
+                : 'linear-gradient(135deg, #667eea 0%, #764ba2 100%)',
               border: 'none',
               borderRadius: '8px',
               color: 'white',
               fontSize: '16px',
               fontWeight: '600',
-              cursor: 'pointer'
+              cursor: isLoading || !accountName.trim() ? 'not-allowed' : 'pointer'
             }}
           >
             {isLoading ? 'Creating...' : 'Create'}
@@ -111,7 +96,6 @@ export default function CreateAccountModal({ show, onClose, onSuccess }: CreateA
             onClick={() => {
               onClose();
               setAccountName('');
-              setPassword('');
             }}
             style={{
               flex: 1,

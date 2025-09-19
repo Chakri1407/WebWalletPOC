@@ -1,4 +1,4 @@
-// MongoDB database operations for Web3 Wallet
+// MongoDB database operations for Web3 Wallet with master password support
 const { MongoClient, ObjectId } = require('mongodb');
 const bcrypt = require('bcrypt');
 
@@ -163,10 +163,27 @@ async function getUserWallets(userId) {
   }));
 }
 
+// New function to get the first wallet for password verification
+async function getFirstUserWallet(userId) {
+  const database = await connectToMongoDB();
+  const wallet = await database.collection('walletAccounts').findOne({
+    userId: new ObjectId(userId)
+  });
+  
+  if (!wallet) return null;
+  
+  return {
+    id: wallet._id.toString(),
+    privateKeyEncrypted: wallet.privateKeyEncrypted,
+    accountName: wallet.accountName,
+    address: wallet.address
+  };
+}
+
 async function getWalletPrivateKey(walletId, userId) {
   const database = await connectToMongoDB();
   const wallet = await database.collection('walletAccounts').findOne({
-    _id: new ObjectId(walletId),  // Convert to ObjectId
+    _id: new ObjectId(walletId),
     userId: new ObjectId(userId)
   });
   
@@ -185,20 +202,20 @@ async function setActiveWallet(walletId, userId) {
   // Activate selected wallet
   const result = await database.collection('walletAccounts').findOneAndUpdate(
     { 
-      _id: new ObjectId(walletId),  // Convert string to ObjectId
+      _id: new ObjectId(walletId),
       userId: new ObjectId(userId) 
     },
     { $set: { isActive: true } },
-    { returnDocument: 'after' }  // Use returnDocument instead of returnOriginal
+    { returnDocument: 'after' }
   );
   
-  if (!result) {  // Check result directly, not result.value
+  if (!result) {
     console.log('Wallet not found with ID:', walletId, 'for user:', userId);
     return null;
   }
   
   return {
-    id: result._id.toString(),  // Use result._id, not result.value._id
+    id: result._id.toString(),
     account_name: result.accountName,
     address: result.address,
     is_active: result.isActive,
@@ -209,11 +226,11 @@ async function setActiveWallet(walletId, userId) {
 async function deleteWallet(walletId, userId) {
   const database = await connectToMongoDB();
   const result = await database.collection('walletAccounts').findOneAndDelete({
-    _id: new ObjectId(walletId),  // Convert to ObjectId
+    _id: new ObjectId(walletId),
     userId: new ObjectId(userId)
   });
   
-  return result; // Return result directly
+  return result;
 } 
 
 // Transaction operations
@@ -267,12 +284,12 @@ async function updateTransactionStatus(hash, status) {
     { returnDocument: 'after' }
   );
   
-  if (!result.value) return null;
+  if (!result) return null;
   
   return {
-    ...result.value,
-    id: result.value._id.toString(),
-    userId: result.value.userId.toString()
+    ...result,
+    id: result._id.toString(),
+    userId: result.userId.toString()
   };
 }
 
@@ -312,6 +329,7 @@ module.exports = {
   findUserById,
   createWallet,
   getUserWallets,
+  getFirstUserWallet,
   getWalletPrivateKey,
   setActiveWallet,
   deleteWallet,
@@ -320,4 +338,4 @@ module.exports = {
   updateTransactionStatus,
   getUserTransactions,
   closeConnection
-};
+}; 

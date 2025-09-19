@@ -1,4 +1,4 @@
-// Client-side API service for secure wallet operations
+// Simplified API service - no lock/unlock mechanism
 const API_BASE_URL = '/api';
 
 interface User {
@@ -94,7 +94,7 @@ class ApiService {
     localStorage.removeItem('auth_token');
   }
 
-  // Wallet operations - FIXED
+  // Wallet operations - simplified
   static async getWallets(): Promise<WalletAccount[]> {
     const response = await fetch(`${API_BASE_URL}/wallets`, {
       headers: this.getAuthHeaders()
@@ -103,14 +103,12 @@ class ApiService {
     return this.handleResponse<WalletAccount[]>(response);
   }
 
-  // FIXED: Now includes password parameter
-  static async createWallet(accountName: string, password: string, privateKey?: string): Promise<WalletAccount> {
+  static async createWallet(accountName: string, privateKey?: string): Promise<WalletAccount> {
     const response = await fetch(`${API_BASE_URL}/wallets`, {
       method: 'POST',
       headers: this.getAuthHeaders(),
       body: JSON.stringify({ 
-        accountName, 
-        password, // Required field
+        accountName,
         privateKey 
       })
     });
@@ -136,11 +134,11 @@ class ApiService {
     await this.handleResponse<{ message: string }>(response);
   }
 
-  static async getWalletPrivateKey(walletId: string, password: string): Promise<string> {
+  static async getWalletPrivateKey(walletId: string): Promise<string> {
     const response = await fetch(`${API_BASE_URL}/wallets/${walletId}/private-key`, {
       method: 'POST',
       headers: this.getAuthHeaders(),
-      body: JSON.stringify({ password })
+      body: JSON.stringify({})
     });
 
     const result = await this.handleResponse<{ privateKey: string }>(response);
@@ -203,6 +201,11 @@ class ApiService {
   static async healthCheck(): Promise<{ status: string; timestamp: string }> {
     const response = await fetch(`${API_BASE_URL}/health`);
     return this.handleResponse<{ status: string; timestamp: string }>(response);
+  }
+
+  // Utility methods
+  static isAuthenticated(): boolean {
+    return !!localStorage.getItem('auth_token');
   }
 }
 
